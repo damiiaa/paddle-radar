@@ -75,9 +75,7 @@ const MAP_STYLE = {
   layers: [{ id: "osm-tiles", type: "raster", source: "osm" }],
 }
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
-const API_URL = `${API_BASE}/api/conditions`
-const SEA_ZONES_URL = `${API_BASE}/api/sea-zones`
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "").trim()
 
 const NIVEL_COLORS: Record<SemaforoNivel, string> = {
   verde: "#22c55e",
@@ -89,6 +87,161 @@ const NIVEL_BADGE_CLASS: Record<SemaforoNivel, string> = {
   verde: "bg-green-500/20 text-green-300 border-green-500/40",
   amarillo: "bg-amber-500/20 text-amber-300 border-amber-500/40",
   rojo: "bg-red-500/20 text-red-300 border-red-500/40",
+}
+
+function classifySemaforoClient(
+  waveHeight: number,
+  wavePeriod: number | null,
+  windSpeed: number,
+  windDirection: number | null,
+  coastNormalDeg: number | null,
+  windGusts: number | null,
+  sst: number | null
+): HourClassification {
+  const order: SemaforoNivel[] = ["verde", "amarillo", "rojo"]
+  const worst = (...levels: SemaforoNivel[]): SemaforoNivel =>
+    levels.reduce((acc, cur) => (order.indexOf(cur) > order.indexOf(acc) ? cur : acc), "verde")
+
+  let vOff = 0
+  if (coastNormalDeg !== null && windDirection !== null && windSpeed > 0) {
+    const blowTo = (windDirection + 180) % 360
+    const diffRad = ((blowTo - coastNormalDeg) * Math.PI) / 180
+    vOff = Math.max(0, windSpeed * Math.cos(diffRad))
+  }
+
+  let ramaA: SemaforoNivel = "verde"
+  if (vOff > 15 || windSpeed > 28) ramaA = "rojo"
+  else if (vOff > 5 || windSpeed > 18) ramaA = "amarillo"
+
+  let ramaB: SemaforoNivel = "verde"
+  if (waveHeight > 1.2) ramaB = "rojo"
+  else if (waveHeight > 0.6) ramaB = "amarillo"
+
+  let steepness: number | null = null
+  let ramaC: SemaforoNivel = "verde"
+  if (waveHeight > 0.3 && wavePeriod !== null && wavePeriod > 0) {
+    steepness = waveHeight / (1.56 * wavePeriod * wavePeriod)
+    if (steepness > 0.08) ramaC = "rojo"
+    else if (steepness > 0.04) ramaC = "amarillo"
+  }
+
+  const nivel = worst(ramaA, ramaB, ramaC)
+  const razones: string[] = []
+  if (ramaA !== "verde") razones.push(`RamaA-viento:${ramaA}`)
+  if (ramaB !== "verde") razones.push(`RamaB-oleaje:${ramaB}`)
+  if (ramaC !== "verde") razones.push(`RamaC-peralte:${ramaC}`)
+
+  return {
+    hora: "",
+    nivel,
+    razones,
+    rama_a: ramaA,
+    rama_b: ramaB,
+    rama_c: ramaC,
+    clasificacion: {
+      wave_height_m: Math.round(waveHeight * 100) / 100,
+      wave_period_s: wavePeriod !== null ? Math.round(wavePeriod * 10) / 10 : null,
+      wind_speed_kmh: Math.round(windSpeed * 10) / 10,
+      wind_direction: windDirection !== null ? Math.round(windDirection * 10) / 10 : null,
+      wind_gusts_kmh: windGusts !== null ? Math.round(windGusts * 10) / 10 : null,
+      coast_normal_deg: coastNormalDeg,
+      v_off_kmh: Math.round(vOff * 100) / 100,
+      peralte_S: steepness !== null ? Math.round(steepness * 1000) / 1000 : null,
+      sea_surface_temperature_c: sst !== null ? Math.round(sst * 10) / 10 : null,
+    },
+  }
+}
+
+async function fetchServerlessData(): Promise<{ conditions: ConditionPoint[]; seaJson: any }> {
+  const [pts, seaJson] = await Promise.all([
+    fetch("/data/dense_grid_points.json").then((r) => {
+      if (!r.ok) throw new Error(`Grid JSON HTTP ${r.status}`)
+      return r.json()
+    }),
+    fetch("/data/coastal_sea_zones.geojson").then((r) => {
+      if (!r.ok) throw new Error(`Sea zones HTTP ${r.status}`)
+      return r.json()
+    }),
+  ])
+
+  const seaIndices: number[] = []
+  const seaLats: number[] = []
+  const seaLons: number[] = []
+  const allLats: number[] = []
+  const allLons: number[] = []
+
+  pts.forEach((p: any, idx: number) => {
+    allLats.push(p.lat)
+    allLons.push(p.lon)
+    if (!p.is_lake) {
+      seaIndices.push(idx)
+      seaLats.push(p.lat)
+      seaLons.push(p.lon)
+    }
+  })
+
+  const marineUrl =
+    `https://marine-api.open-meteo.com/v1/marine?latitude=${seaLats.join(",")}` +
+    `&longitude=${seaLons.join(",")}&hourly=wave_height,wave_period,sea_surface_temperature` +
+    `&cell_selection=sea&forecast_days=2`
+  const forecastUrl =
+    `https://api.open-meteo.com/v1/forecast?latitude=${allLats.join(",")}` +
+    `&longitude=${allLons.join(",")}&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m,temperature_2m` +
+    `&forecast_days=2`
+
+  const [marineRaw, windRaw] = await Promise.all([
+    fetch(marineUrl).then((r) => {
+      if (!r.ok) throw new Error(`Open-Meteo Marine HTTP ${r.status}`)
+      return r.json()
+    }),
+    fetch(forecastUrl).then((r) => {
+      if (!r.ok) throw new Error(`Open-Meteo Forecast HTTP ${r.status}`)
+      return r.json()
+    }),
+  ])
+
+  const marineList: any[] = Array.isArray(marineRaw) ? marineRaw : [marineRaw]
+  const windList: any[] = Array.isArray(windRaw) ? windRaw : [windRaw]
+  const marineByIdx = new Map<number, any>()
+  seaIndices.forEach((ptIdx, mIdx) => {
+    marineByIdx.set(ptIdx, marineList[mIdx])
+  })
+
+  const conditions: ConditionPoint[] = pts.map((p: any, idx: number) => {
+    const wHourly = windList[idx]?.hourly || {}
+    const mHourly = marineByIdx.get(idx)?.hourly || {}
+    const times: string[] = wHourly.time || []
+    const maxHours = Math.min(48, times.length)
+    const classifiedHours: HourClassification[] = []
+
+    for (let h = 0; h < maxHours; h++) {
+      const wh = p.is_lake ? 0 : Number(mHourly.wave_height?.[h] ?? 0)
+      const wp = p.is_lake ? null : (mHourly.wave_period?.[h] ?? null)
+      const sst = p.is_lake
+        ? (wHourly.temperature_2m?.[h] ?? null)
+        : (mHourly.sea_surface_temperature?.[h] ?? null)
+      const ws = Number(wHourly.wind_speed_10m?.[h] ?? 0)
+      const wd = wHourly.wind_direction_10m?.[h] ?? null
+      const wg = wHourly.wind_gusts_10m?.[h] ?? null
+
+      const cls = classifySemaforoClient(wh, wp, ws, wd, p.coast_normal_deg ?? null, wg, sst)
+      cls.hora = times[h] || `hour_${h}`
+      classifiedHours.push(cls)
+    }
+
+    return {
+      id: p.id,
+      name: p.name,
+      region: p.region,
+      country: p.country,
+      latitude: p.lat,
+      longitude: p.lon,
+      coast_normal_deg: p.coast_normal_deg ?? null,
+      classified_hours: classifiedHours,
+    }
+  })
+
+  return { conditions, seaJson }
 }
 
 function matchesRegion(pt: ConditionPoint, region: RegionKey): boolean {
@@ -128,24 +281,29 @@ export default function MapPage() {
 
   useEffect(() => {
     setLoading(true)
-    Promise.all([
-      fetch(`${API_URL}?hours=48&mode=combined`).then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        return res.json()
-      }),
-      fetch(SEA_ZONES_URL).then((res) => {
-        if (!res.ok) throw new Error(`Sea zones HTTP ${res.status}`)
-        return res.json()
-      }),
-    ])
-      .then(([condJson, seaJson]) => {
-        if (condJson.success && Array.isArray(condJson.conditions)) {
-          setData(condJson.conditions)
-          if (condJson.conditions.length > 0) {
-            setSelectedPointId(condJson.conditions[0].id)
+    const loader = API_BASE
+      ? Promise.all([
+          fetch(`${API_BASE}/api/conditions?hours=48&mode=combined`).then((res) => {
+            if (!res.ok) throw new Error(`HTTP ${res.status}`)
+            return res.json()
+          }),
+          fetch(`${API_BASE}/api/sea-zones`).then((res) => {
+            if (!res.ok) throw new Error(`Sea zones HTTP ${res.status}`)
+            return res.json()
+          }),
+        ]).then(([condJson, seaJson]) => {
+          if (!condJson.success || !Array.isArray(condJson.conditions)) {
+            throw new Error("Respuesta inesperada del backend")
           }
-        } else {
-          setError("Respuesta inesperada del backend")
+          return { conditions: condJson.conditions as ConditionPoint[], seaJson }
+        })
+      : fetchServerlessData()
+
+    loader
+      .then(({ conditions, seaJson }) => {
+        setData(conditions)
+        if (conditions.length > 0) {
+          setSelectedPointId(conditions[0].id)
         }
         if (seaJson && Array.isArray(seaJson.features)) {
           setSeaZonesGeo(seaJson)
