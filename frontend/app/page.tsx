@@ -277,7 +277,7 @@ export default function MapPage() {
           ${plainReasons}
         </div>
         <div style="display:flex;justify-content:space-between;border-top:1px solid #e2e8f0;padding-top:5px;font-size:11px;color:#475569;">
-          <span>💨 ${props.wind_speed ?? "—"} km/h</span>
+          <span>💨 ${props.wind_speed ?? "—"} km/h${props.wind_speed != null ? ` (${Math.round(Number(props.wind_speed) / 1.852)} kt)` : ""}</span>
           <span>🌊 ${props.wave_height ?? "—"} m</span>
           <span>🌡️ ${props.sst ?? "—"} °C</span>
         </div>
@@ -399,7 +399,7 @@ export default function MapPage() {
       <div className="pointer-events-none absolute top-3 left-3 right-3 z-10 flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
         <div className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-xl bg-slate-900/90 px-3 py-2.5 shadow-lg backdrop-blur border border-slate-700/70">
           <div className="mr-2 flex items-center gap-2">
-            <span className="text-base font-bold tracking-tight text-white">🏄 PaddleRadar</span>
+            <span className="text-base font-bold tracking-tight text-white">🏄‍♂️ PaddleRadar</span>
             <span className="rounded-md bg-sky-500/20 px-2 py-0.5 text-[11px] font-medium text-sky-300 border border-sky-500/30">
               {filteredPoints.length} zonas
             </span>
@@ -485,6 +485,9 @@ export default function MapPage() {
               <div className="text-[11px] text-slate-400">Viento (|v|)</div>
               <div className="text-sm font-semibold text-white">
                 {formatVal(selectedHourData.clasificacion.wind_speed_kmh, " km/h")}
+                {selectedHourData.clasificacion.wind_speed_kmh != null
+                  ? ` (${Math.round(selectedHourData.clasificacion.wind_speed_kmh / 1.852)} kt)`
+                  : ""}
               </div>
             </div>
             <div className="rounded-lg bg-slate-800/70 p-2">

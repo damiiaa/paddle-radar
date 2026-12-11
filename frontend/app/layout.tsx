@@ -2,7 +2,7 @@ import "./globals.css"
 import Script from "next/script"
 
 export const metadata = {
-  title: 'PaddleRadar - Mapa de Seguridad Costera',
+  title: '🏄‍♂️ PaddleRadar - Mapa de Seguridad Costera',
   description: 'Semáforo marino para pádel surf',
 }
 
