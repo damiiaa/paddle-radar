@@ -1,12 +1,65 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 
 declare global {
   interface Window {
     maplibregl: any
   }
 }
+
+type SemaforoNivel = "verde" | "amarillo" | "rojo"
+type RegionKey = "all" | "es" | "baleares" | "canarias" | "it"
+
+interface ClasificacionMetrics {
+  wave_height_m: number | null
+  wave_period_s: number | null
+  wind_speed_kmh: number | null
+  wind_direction: number | null
+  wind_gusts_kmh: number | null
+  coast_normal_deg: number | null
+  v_off_kmh: number | null
+  peralte_S: number | null
+  sea_surface_temperature_c: number | null
+}
+
+interface ClassifiedHour {
+  nivel: SemaforoNivel
+  razones: string[]
+  rama_a: SemaforoNivel
+  rama_b: SemaforoNivel
+  rama_c: SemaforoNivel
+  hora: string
+  clasificacion: ClasificacionMetrics
+}
+
+interface ConditionPoint {
+  id: string
+  name: string
+  region: string
+  country: string
+  coast_normal_deg: number | null
+  latitude: number
+  longitude: number
+  timezone: string
+  classified_hours: ClassifiedHour[]
+}
+
+interface RegionConfig {
+  key: RegionKey
+  label: string
+  center: [number, number]
+  zoom: number
+  emergency: string
+}
+
+const REGIONS: RegionConfig[] = [
+  { key: "all", label: "Todos (ES + IT)", center: [3.2, 39.2], zoom: 4.5, emergency: "112 / 118" },
+  { key: "es", label: "España 🇪🇸", center: [-3.5, 40.0], zoom: 5.3, emergency: "112" },
+  { key: "baleares", label: "Baleares 🏝️", center: [2.9, 39.55], zoom: 7.8, emergency: "112" },
+  { key: "canarias", label: "Canarias 🌋", center: [-15.2, 28.45], zoom: 7.3, emergency: "112" },
+  { key: "it", label: "Italia 🇮🇹", center: [12.4, 41.1], zoom: 5.4, emergency: "118" },
+]
 
 const MAP_STYLE = {
   version: 8,
@@ -25,133 +78,415 @@ const MAP_STYLE = {
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
 const API_URL = `${API_BASE}/api/conditions`
 
+const NIVEL_COLORS: Record<SemaforoNivel, string> = {
+  verde: "#22c55e",
+  amarillo: "#f59e0b",
+  rojo: "#ef4444",
+}
+
+const NIVEL_BADGE_CLASS: Record<SemaforoNivel, string> = {
+  verde: "bg-green-500/20 text-green-300 border-green-500/40",
+  amarillo: "bg-amber-500/20 text-amber-300 border-amber-500/40",
+  rojo: "bg-red-500/20 text-red-300 border-red-500/40",
+}
+
+function matchesRegion(pt: ConditionPoint, region: RegionKey): boolean {
+  if (region === "all") return true
+  if (region === "es") return pt.country === "ES"
+  if (region === "baleares") return pt.region === "Baleares"
+  if (region === "canarias") return pt.region === "Canarias"
+  if (region === "it") return pt.country === "IT"
+  return true
+}
+
+function formatHourLabel(iso: string | undefined, idx: number): string {
+  if (!iso || !iso.includes("T")) return `T+${idx}h`
+  const [datePart, timePart] = iso.split("T")
+  const hhmm = timePart ? timePart.slice(0, 5) : ""
+  const mmdd = datePart ? datePart.slice(5) : ""
+  return `T+${idx}h · ${mmdd} ${hhmm}`
+}
+
+function formatVal(val: number | null | undefined, suffix: string, fallback = "—"): string {
+  if (val === null || val === undefined || Number.isNaN(val)) return fallback
+  return `${val}${suffix}`
+}
+
 export default function MapPage() {
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<any>(null)
-  const [data, setData] = useState<any[]>([])
+  const popupRef = useRef<any>(null)
+  const conditionsRef = useRef<ConditionPoint[]>([])
+
+  const [data, setData] = useState<ConditionPoint[]>([])
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [selectedHour, setSelectedHour] = useState(0)
+  const [activeRegion, setActiveRegion] = useState<RegionKey>("all")
+  const [selectedPointId, setSelectedPointId] = useState<string | null>(null)
 
   useEffect(() => {
-    fetch(`${API_URL}?hours=24`)
+    setLoading(true)
+    fetch(`${API_URL}?hours=24&mode=combined`)
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`)
         return res.json()
       })
       .then((json) => {
-        if (json.success && json.conditions) {
+        if (json.success && Array.isArray(json.conditions)) {
           setData(json.conditions)
+          conditionsRef.current = json.conditions
+          if (json.conditions.length > 0) {
+            setSelectedPointId(json.conditions[0].id)
+          }
         } else {
           setError("Respuesta inesperada del backend")
         }
+        setLoading(false)
       })
       .catch((err) => {
         setError(err.message)
+        setLoading(false)
       })
   }, [])
 
-  useEffect(() => {
-    if (!mapContainerRef.current) return
-    if (mapRef.current) return
-    if (!data || data.length === 0) return
+  const filteredPoints = useMemo(
+    () => data.filter((pt) => matchesRegion(pt, activeRegion)),
+    [data, activeRegion]
+  )
 
-    const map = new window.maplibregl.Map({
-      container: mapContainerRef.current,
-      style: MAP_STYLE,
-      center: [0, 39.7],
-      zoom: 6,
-      maxZoom: 18,
-      attributionControl: false,
-    })
-
-    map.addControl(new window.maplibregl.NavigationControl(), "top-left")
-
-    map.on("load", () => {
-      if (data.length > 0) {
-        addSemaforoLayer(map, data, selectedHour)
+  const counts = useMemo(() => {
+    const res = { verde: 0, amarillo: 0, rojo: 0 }
+    for (const pt of filteredPoints) {
+      const hr = pt.classified_hours[selectedHour]
+      if (hr) {
+        res[hr.nivel] += 1
       }
-      mapRef.current = map
-    })
+    }
+    return res
+  }, [filteredPoints, selectedHour])
+
+  const selectedPoint = useMemo(() => {
+    if (filteredPoints.length === 0) return null
+    return filteredPoints.find((p) => p.id === selectedPointId) ?? filteredPoints[0] ?? null
+  }, [filteredPoints, selectedPointId])
+
+  const activeRegionConfig = useMemo(
+    () => REGIONS.find((r) => r.key === activeRegion) ?? REGIONS[0]!,
+    [activeRegion]
+  )
+
+  const maxHourIndex = useMemo(() => {
+    const len = data[0]?.classified_hours.length ?? 1
+    return Math.max(0, len - 1)
   }, [data])
 
-  useEffect(() => {
-    if (!mapRef.current || !mapRef.current.loaded() || data.length === 0) return
-    updateSemaforoLayer(mapRef.current, data, selectedHour)
-  }, [selectedHour, data])
+  const currentTimestamp = data[0]?.classified_hours[selectedHour]?.hora
 
-  function buildFeatures(conditions: any[], hourIdx: number) {
-    return conditions.map((point: any) => {
+  function buildFeatures(points: ConditionPoint[], hourIdx: number, highlightId: string | null) {
+    return points.map((point) => {
       const hourData = point.classified_hours[hourIdx]
-      const worstNivel = hourData?.nivel || "verde"
-      const worstRazones = hourData?.razones || []
-      const color = worstNivel === "rojo" ? "#ef4444" : worstNivel === "amarillo" ? "#f59e0b" : "#22c55e"
+      const nivel: SemaforoNivel = hourData?.nivel ?? "verde"
+      const m = hourData?.clasificacion
       return {
         type: "Feature",
         geometry: { type: "Point", coordinates: [point.longitude, point.latitude] },
         properties: {
-          worst_nivel: worstNivel,
-          color,
-          razones: worstRazones.slice(0, 2).join(". "),
-          wave_height: hourData?.clasificacion?.wave_height_m ?? 0,
-          wave_period: hourData?.clasificacion?.wave_period_s ?? 0,
+          id: point.id,
+          name: point.name,
+          region: point.region,
+          country: point.country,
+          nivel,
+          color: NIVEL_COLORS[nivel],
+          is_selected: point.id === highlightId ? 1 : 0,
+          rama_a: hourData?.rama_a ?? "verde",
+          rama_b: hourData?.rama_b ?? "verde",
+          rama_c: hourData?.rama_c ?? "verde",
+          razones: (hourData?.razones ?? []).join(", "),
+          wave_height: m?.wave_height_m ?? null,
+          wave_period: m?.wave_period_s ?? null,
+          wind_speed: m?.wind_speed_kmh ?? null,
+          v_off: m?.v_off_kmh ?? null,
+          peralte: m?.peralte_S ?? null,
+          sst: m?.sea_surface_temperature_c ?? null,
         },
       }
     })
   }
 
-  function addSemaforoLayer(map: any, conditions: any[], hourIdx: number) {
-    const features = buildFeatures(conditions, hourIdx)
-    map.addSource("semaforo-source", {
-      type: "geojson",
-      data: { type: "FeatureCollection", features },
-    })
-    map.addLayer({
-      id: "semaforo-layer",
-      type: "circle",
-      source: "semaforo-source",
-      "circle-radius": ["interpolate", ["linear"], ["zoom"], 2, 4, 6, 8, 10, 12],
-      "circle-color": ["get", "color"],
-      "circle-stroke-color": "#ffffff",
-      "circle-stroke-width": 1.5,
-      "circle-opacity": 0.9,
-    })
-    map.on("click", "semaforo-layer", (e: any) => {
-      if (e.features && e.features[0]) {
-        const props = e.features[0].properties
-        new window.maplibregl.Popup({ closeButton: true, closeOnClick: true })
-          .setLngLat(e.features[0].geometry.coordinates)
-          .setHTML(`<strong>${props.worst_nivel.toUpperCase()}</strong><br>Oleaje: ${props.wave_height}m<br>Período: ${props.wave_period}s<br><small>${props.razones}</small>`)
-          .addTo(map)
-      }
-    })
-    map.on("mouseenter", "semaforo-layer", () => { map.getCanvas().style.cursor = "pointer" })
-    map.on("mouseleave", "semaforo-layer", () => { map.getCanvas().style.cursor = "" })
+  function openRichPopup(map: any, lngLat: [number, number], props: any) {
+    if (popupRef.current) {
+      popupRef.current.remove()
+    }
+    const nivel = String(props.nivel || "verde").toUpperCase()
+    const badgeColor = NIVEL_COLORS[(props.nivel as SemaforoNivel) || "verde"]
+    const html = `
+      <div style="font-family:system-ui,sans-serif;min-width:210px;color:#0f172a;font-size:12px;line-height:1.45;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+          <div>
+            <strong style="font-size:13px;">${props.name}</strong>
+            <div style="color:#64748b;font-size:11px;">${props.region} (${props.country})</div>
+          </div>
+          <span style="background:${badgeColor};color:#fff;padding:2px 8px;border-radius:999px;font-weight:700;font-size:11px;">${nivel}</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;border-top:1px solid #e2e8f0;padding-top:6px;">
+          <div>🌊 Oleaje H: <strong>${props.wave_height ?? "—"} m</strong></div>
+          <div>⏱️ Período T: <strong>${props.wave_period ?? "—"} s</strong></div>
+          <div>💨 Viento |v|: <strong>${props.wind_speed ?? "—"} km/h</strong></div>
+          <div>🌬️ Terral v_off: <strong>${props.v_off ?? "—"} km/h</strong></div>
+          <div>📐 Peralte S: <strong>${props.peralte ?? "—"}</strong></div>
+          <div>🌡️ Agua: <strong>${props.sst ?? "—"} °C</strong></div>
+        </div>
+        <div style="margin-top:6px;padding-top:5px;border-top:1px solid #e2e8f0;font-size:11px;color:#475569;">
+          Rama A: <b>${props.rama_a}</b> · B: <b>${props.rama_b}</b> · C: <b>${props.rama_c}</b>
+        </div>
+      </div>
+    `
+    popupRef.current = new window.maplibregl.Popup({ closeButton: true, closeOnClick: true })
+      .setLngLat(lngLat)
+      .setHTML(html)
+      .addTo(map)
   }
 
-  function updateSemaforoLayer(map: any, conditions: any[], hourIdx: number) {
-    const features = buildFeatures(conditions, hourIdx)
+  useEffect(() => {
+    if (!mapContainerRef.current || mapRef.current || data.length === 0) return
+    if (typeof window === "undefined" || !window.maplibregl) return
+
+    const map = new window.maplibregl.Map({
+      container: mapContainerRef.current,
+      style: MAP_STYLE,
+      center: activeRegionConfig.center,
+      zoom: activeRegionConfig.zoom,
+      maxZoom: 18,
+      attributionControl: false,
+    })
+
+    map.addControl(new window.maplibregl.NavigationControl(), "bottom-right")
+
+    map.on("load", () => {
+      const features = buildFeatures(filteredPoints, selectedHour, selectedPointId)
+      map.addSource("semaforo-source", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features },
+      })
+      map.addLayer({
+        id: "semaforo-layer",
+        type: "circle",
+        source: "semaforo-source",
+        paint: {
+          "circle-radius": [
+            "case",
+            ["==", ["get", "is_selected"], 1],
+            11,
+            ["interpolate", ["linear"], ["zoom"], 3, 5.5, 6, 8, 10, 11],
+          ],
+          "circle-color": ["get", "color"],
+          "circle-stroke-color": [
+            "case",
+            ["==", ["get", "is_selected"], 1],
+            "#0f172a",
+            "#ffffff",
+          ],
+          "circle-stroke-width": [
+            "case",
+            ["==", ["get", "is_selected"], 1],
+            2.5,
+            1.5,
+          ],
+          "circle-opacity": 0.92,
+        },
+      })
+
+      map.on("click", "semaforo-layer", (e: any) => {
+        const feat = e.features?.[0]
+        if (!feat) return
+        const props = feat.properties
+        setSelectedPointId(props.id)
+        openRichPopup(map, feat.geometry.coordinates, props)
+      })
+
+      map.on("mouseenter", "semaforo-layer", () => {
+        map.getCanvas().style.cursor = "pointer"
+      })
+      map.on("mouseleave", "semaforo-layer", () => {
+        map.getCanvas().style.cursor = ""
+      })
+
+      mapRef.current = map
+    })
+  }, [data])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !map.loaded()) return
     const source = map.getSource("semaforo-source")
-    if (source) { (source as any).setData({ type: "FeatureCollection", features }) }
+    if (source) {
+      const features = buildFeatures(filteredPoints, selectedHour, selectedPointId)
+      source.setData({ type: "FeatureCollection", features })
+    }
+  }, [filteredPoints, selectedHour, selectedPointId])
+
+  function handleRegionSelect(region: RegionConfig) {
+    setActiveRegion(region.key)
+    const firstInRegion = data.find((pt) => matchesRegion(pt, region.key))
+    if (firstInRegion) {
+      setSelectedPointId(firstInRegion.id)
+    }
+    if (mapRef.current) {
+      mapRef.current.flyTo({
+        center: region.center,
+        zoom: region.zoom,
+        duration: 900,
+      })
+    }
   }
+
+  const selectedHourData = selectedPoint?.classified_hours[selectedHour]
 
   return (
-    <div style={{ width: "100vw", height: "100vh", position: "relative" }}>
-      <div ref={mapContainerRef} id="map-container" style={{ width: "100%", height: "100%", position: "absolute", top: 0, left: 0 }} />
-      <div style={{ position: "absolute", top: 10, left: 10, background: "rgba(0,0,0,0.7)", color: "#fff", padding: "8px 16px", borderRadius: 8, zIndex: 10, fontSize: 14 }}>
-        PaddleRadar — Hora {selectedHour} de {data[0]?.classified_hours.length || 0}
-        <br />
-        {error ? (
-          <span style={{ color: "#ef4444", fontWeight: "bold" }}>Error API: {error}</span>
-        ) : (
-          <span style={{ color: data[0]?.classified_hours[selectedHour]?.nivel === "rojo" ? "#ef4444" : data[0]?.classified_hours[selectedHour]?.nivel === "amarillo" ? "#f59e0b" : "#22c55e", fontWeight: "bold" }}>
-            {data[0]?.classified_hours[selectedHour]?.nivel?.toUpperCase() || "CARGANDO..."}
-          </span>
-        )}
+    <div className="relative w-screen h-screen overflow-hidden bg-slate-950 text-slate-100">
+      <div ref={mapContainerRef} id="map-container" className="w-full h-full" />
+
+      {/* Top HUD: Brand, Region Selector Pills, Live Counters, Emergency Badge */}
+      <div className="pointer-events-none absolute top-3 left-3 right-3 z-10 flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
+        <div className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-xl bg-slate-900/90 px-3 py-2.5 shadow-lg backdrop-blur border border-slate-700/70">
+          <div className="mr-2 flex items-center gap-2">
+            <span className="text-base font-bold tracking-tight text-white">🏄 PaddleRadar</span>
+            <span className="rounded-md bg-sky-500/20 px-2 py-0.5 text-[11px] font-medium text-sky-300 border border-sky-500/30">
+              {filteredPoints.length} zonas
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {REGIONS.map((region) => {
+              const isActive = activeRegion === region.key
+              return (
+                <button
+                  key={region.key}
+                  type="button"
+                  onClick={() => handleRegionSelect(region)}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                    isActive
+                      ? "bg-sky-500 text-white shadow"
+                      : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+                  }`}
+                >
+                  {region.label}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        <div className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-xl bg-slate-900/90 px-3 py-2 shadow-lg backdrop-blur border border-slate-700/70 text-xs">
+          {error ? (
+            <span className="font-semibold text-red-400">Error API: {error}</span>
+          ) : loading ? (
+            <span className="text-slate-300">Cargando previsión marina...</span>
+          ) : (
+            <>
+              <span className="inline-flex items-center gap-1 rounded-md bg-green-500/15 px-2 py-1 font-semibold text-green-300">
+                🟢 {counts.verde} Verde
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-2 py-1 font-semibold text-amber-300">
+                🟡 {counts.amarillo} Amarillo
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-md bg-red-500/15 px-2 py-1 font-semibold text-red-300">
+                🔴 {counts.rojo} Rojo
+              </span>
+              <span className="ml-1 rounded-md bg-rose-500/20 px-2 py-1 font-semibold text-rose-200 border border-rose-500/40">
+                🆘 {activeRegionConfig.emergency}
+              </span>
+            </>
+          )}
+        </div>
       </div>
-      <div style={{ position: "absolute", bottom: 20, left: "50%", transform: "translateX(-50%)", background: "rgba(0,0,0,0.7)", color: "#fff", padding: "8px 20px", borderRadius: 8, zIndex: 10, display: "flex", alignItems: "center", gap: 12 }}>
-        <label>Hora:</label>
-        <input type="range" min={0} max={Math.max(0, (data[0]?.classified_hours.length || 1) - 1)} value={selectedHour} onChange={(e) => setSelectedHour(parseInt(e.target.value))} style={{ width: 300 }} />
-        <span>{selectedHour}</span>
+
+      {/* Left Zone Inspector Panel */}
+      {selectedPoint && selectedHourData && (
+        <div className="absolute left-3 top-28 md:top-20 z-10 w-72 max-w-[calc(100vw-24px)] rounded-xl bg-slate-900/90 p-3.5 shadow-xl backdrop-blur border border-slate-700/70 text-xs">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <div className="text-sm font-bold text-white">{selectedPoint.name}</div>
+              <div className="text-[11px] text-slate-400">
+                {selectedPoint.region} · {selectedPoint.country}
+                {selectedPoint.coast_normal_deg !== null ? ` · normal ${selectedPoint.coast_normal_deg}°` : ""}
+              </div>
+            </div>
+            <span
+              className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold uppercase ${NIVEL_BADGE_CLASS[selectedHourData.nivel]}`}
+            >
+              {selectedHourData.nivel}
+            </span>
+          </div>
+
+          <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-800 pt-2.5">
+            <div className="rounded-lg bg-slate-800/70 p-2">
+              <div className="text-[11px] text-slate-400">Oleaje (H)</div>
+              <div className="text-sm font-semibold text-white">
+                {formatVal(selectedHourData.clasificacion.wave_height_m, " m")}
+              </div>
+            </div>
+            <div className="rounded-lg bg-slate-800/70 p-2">
+              <div className="text-[11px] text-slate-400">Período (T)</div>
+              <div className="text-sm font-semibold text-white">
+                {formatVal(selectedHourData.clasificacion.wave_period_s, " s")}
+              </div>
+            </div>
+            <div className="rounded-lg bg-slate-800/70 p-2">
+              <div className="text-[11px] text-slate-400">Viento (|v|)</div>
+              <div className="text-sm font-semibold text-white">
+                {formatVal(selectedHourData.clasificacion.wind_speed_kmh, " km/h")}
+              </div>
+            </div>
+            <div className="rounded-lg bg-slate-800/70 p-2">
+              <div className="text-[11px] text-slate-400">Deriva offshore (v_off)</div>
+              <div className="text-sm font-semibold text-white">
+                {formatVal(selectedHourData.clasificacion.v_off_kmh, " km/h")}
+              </div>
+            </div>
+            <div className="rounded-lg bg-slate-800/70 p-2">
+              <div className="text-[11px] text-slate-400">Peralte (S)</div>
+              <div className="text-sm font-semibold text-white">
+                {formatVal(selectedHourData.clasificacion.peralte_S, "")}
+              </div>
+            </div>
+            <div className="rounded-lg bg-slate-800/70 p-2">
+              <div className="text-[11px] text-slate-400">Temp. Mar</div>
+              <div className="text-sm font-semibold text-white">
+                {formatVal(selectedHourData.clasificacion.sea_surface_temperature_c, " °C")}
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-2.5 flex items-center justify-between gap-1 border-t border-slate-800 pt-2 text-[11px]">
+            <span className={`rounded px-1.5 py-0.5 ${NIVEL_BADGE_CLASS[selectedHourData.rama_a]}`}>
+              A: {selectedHourData.rama_a}
+            </span>
+            <span className={`rounded px-1.5 py-0.5 ${NIVEL_BADGE_CLASS[selectedHourData.rama_b]}`}>
+              B: {selectedHourData.rama_b}
+            </span>
+            <span className={`rounded px-1.5 py-0.5 ${NIVEL_BADGE_CLASS[selectedHourData.rama_c]}`}>
+              C: {selectedHourData.rama_c}
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Bottom 24h Time Slider */}
+      <div className="absolute bottom-4 left-1/2 z-10 flex w-[92vw] max-w-xl -translate-x-1/2 flex-col gap-1.5 rounded-xl bg-slate-900/90 px-4 py-3 shadow-xl backdrop-blur border border-slate-700/70">
+        <div className="flex items-center justify-between text-xs">
+          <span className="font-semibold text-slate-200">Previsión horaria</span>
+          <span className="font-mono text-sky-300">{formatHourLabel(currentTimestamp, selectedHour)}</span>
+        </div>
+        <input
+          type="range"
+          min={0}
+          max={maxHourIndex}
+          value={selectedHour}
+          onChange={(e) => setSelectedHour(parseInt(e.target.value, 10))}
+          className="w-full accent-sky-500 cursor-pointer"
+        />
       </div>
     </div>
   )

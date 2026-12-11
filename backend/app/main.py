@@ -1,13 +1,18 @@
+import time
+from datetime import datetime, timezone
+from typing import Any, Dict, Optional, Tuple
+
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from typing import List, Optional, Dict, Any
 
-from app.api.open_meteo import fetch_marine_batch, parse_marine_batch_response, test_connection
+from app.api.open_meteo import fetch_marine_batch, parse_marine_batch_response
+from app.core.grid import get_coastal_points
+from app.data.zones import EMERGENCY_NUMBERS, get_all_zones
 
 app = FastAPI(
     title="PaddleRadar API",
     description="Interactive paddle surf safety map - traffic light conditions for coastal zones",
-    version="0.1.0",
+    version="0.2.0",
 )
 
 app.add_middleware(
@@ -18,10 +23,14 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# In-memory TTL cache (300 seconds) keyed by (country, mode, bbox, resolution, hours)
+CACHE_TTL_SECONDS = 300
+_conditions_cache: Dict[Tuple[Optional[str], str, Optional[str], Optional[float], int], Tuple[float, Dict[str, Any]]] = {}
+
 
 @app.get("/")
 async def root():
-    return {"message": "PaddleRadar API active", "version": "0.1.0"}
+    return {"message": "PaddleRadar API active", "version": "0.2.0"}
 
 
 @app.get("/health")
@@ -29,103 +38,131 @@ async def health():
     return {"status": "ok"}
 
 
+@app.get("/api/zones")
+async def get_zones(country: Optional[str] = None) -> Dict[str, Any]:
+    """Devuelve las zonas costeras curadas de España e Italia y los números de emergencia."""
+    zones = get_all_zones(country)
+    return {
+        "success": True,
+        "count": len(zones),
+        "zones": zones,
+        "emergency_numbers": EMERGENCY_NUMBERS,
+    }
+
+
 @app.get("/api/conditions")
 async def get_conditions(
-    # Bounding box opcional para área específica
-    # Formato: ?bbox=lat_min,lon_min,lat_max,lon_max
+    country: Optional[str] = None,
+    mode: str = "combined",
     bbox: Optional[str] = None,
-    # Resolución de grilla en grados (default: 0.05 ≈ 5 km)
     resolution: Optional[float] = None,
-    # Horas hacia adelante para previsión (default: 24)
     hours: int = 24,
 ) -> Dict[str, Any]:
     """
-    Obtiene las condiciones semáforo para zonas costeras.
-    
-    Este endpoint es el puente entre el backend (Open Meteo Marine API) 
-    y el frontend (Next.js + MapLibre). Devuelve la grilla costera clasificada 
-    con semáforo verde/amarillo/rojo para las próximas horas.
-    
+    Obtiene las condiciones semáforo para zonas costeras de España e Italia.
+
     Parámetros:
-    - bbox: bounding box opcional en formato "lat_min,lon_min,lat_max,lon_max"
-    - resolution: resolución de grilla en grados (default usa la configuración interna)
-    - hours: número de horas hacia adelante para previsión (máximo 24)
+    - country: 'ES', 'IT', o None/'ALL' para ambos países
+    - mode: 'combined' (default: zonas + grilla), 'zones', o 'grid'
+    - bbox: bounding box opcional "lat_min,lon_min,lat_max,lon_max"
+    - resolution: resolución de grilla en grados para bbox (default 0.05)
+    - hours: horas hacia adelante para previsión (1..168, default 24)
     """
+    if hours < 1 or hours > 168:
+        raise HTTPException(status_code=400, detail="hours debe estar entre 1 y 168")
+
+    if mode not in ("combined", "zones", "grid"):
+        raise HTTPException(status_code=400, detail="mode debe ser 'combined', 'zones' o 'grid'")
+
+    norm_country = country.strip().upper() if country else None
+    cache_key = (norm_country, mode, bbox, resolution, hours)
+    now_ts = time.monotonic()
+
+    cached = _conditions_cache.get(cache_key)
+    if cached and (now_ts - cached[0]) < CACHE_TTL_SECONDS:
+        return cached[1]
+
     try:
-        # Generar grilla costera si no se proporciona una bbox específica
-        # Si se proporciona bbox, usamos esos límites; si no, usamos España/Mallorca por defecto
-        
-        # Determinar coordenadas de la grilla
+        parsed_bbox: Optional[Dict[str, float]] = None
         if bbox:
             try:
                 parts = [float(p.strip()) for p in bbox.split(",")]
                 if len(parts) != 4:
                     raise ValueError("bbox debe tener 4 valores: lat_min,lon_min,lat_max,lon_max")
-                lat_min, lon_min, lat_max, lon_max = parts
-                
-                # Generar grilla dentro del bbox
-                # Resolución default 0.05 si no se especifica
-                res = resolution or 0.05
-                
-                # Generar puntos de grilla dentro del bbox
-                lats, lons = [], []
-                n_lat = int((lat_max - lat_min) / res) + 1
-                n_lon = int((lon_max - lon_min) / res) + 1
-                
-                for i in range(n_lat):
-                    lat = lat_min + i * res
-                    for j in range(n_lon):
-                        lon = lon_min + j * res
-                        lats.append(lat)
-                        lons.append(lon)
-                        
+                parsed_bbox = {
+                    "lat_min": parts[0],
+                    "lon_min": parts[1],
+                    "lat_max": parts[2],
+                    "lon_max": parts[3],
+                }
             except ValueError as e:
                 raise HTTPException(status_code=400, detail=str(e))
-        else:
-            # Grilla por defecto para Mallorca/España
-            # Usar una grilla pequeña para la demo, grande para producción
-            res = resolution or 0.1
-            lats_all = [39.5 + i * res for i in range(5)]
-            lons_all = [2.5 + j * res for j in range(5)]
-            # Crear todas las combinaciones lat/lon
-            coords = [(lat, lon) for lat in lats_all for lon in lons_all]
-            lats = [c[0] for c in coords]
-            lons = [c[1] for c in coords]
-        
-        if not lats or not lons:
-            raise HTTPException(status_code=400, detail="No se pudieron generar coordenadas de grilla")
-        
-        # Hacer batch request a Open Meteo Marine API
+
+        points = get_coastal_points(
+            mode=mode,
+            country=norm_country,
+            bbox=parsed_bbox,
+            resolution_deg=resolution,
+        )
+
+        if not points:
+            raise HTTPException(status_code=400, detail="No se encontraron puntos costeros para los filtros indicados")
+
+        lats = [p["lat"] for p in points]
+        lons = [p["lon"] for p in points]
+        forecast_days = max(1, min((hours + 23) // 24, 7))
+
         marine_data = fetch_marine_batch(
             lats=lats,
             lons=lons,
-            forecast_days=min(hours // 24 + 1, 7),  # Open Meteo max 7 días
+            forecast_days=forecast_days,
             cell_selection="sea",
         )
-        
-        # Parsear y clasificar
-        classified = parse_marine_batch_response(marine_data, max_hours=hours)
-        
-        # Devolver estructura optimizada para el frontend
-        return {
+
+        classified = parse_marine_batch_response(
+            marine_data,
+            max_hours=hours,
+            points_meta=points,
+        )
+
+        res_deg = resolution or 0.05
+        payload: Dict[str, Any] = {
             "success": True,
             "grid_info": {
-                "resolution_deg": res,
+                "mode": mode,
+                "country": norm_country or "ALL",
+                "resolution_deg": res_deg,
                 "total_points": len(classified),
                 "coordinates": [
-                    {"lat": p["latitude"], "lon": p["longitude"]} for p in classified
+                    {
+                        "id": p["id"],
+                        "name": p["name"],
+                        "region": p["region"],
+                        "country": p["country"],
+                        "lat": p["latitude"],
+                        "lon": p["longitude"],
+                        "coast_normal_deg": p["coast_normal_deg"],
+                    }
+                    for p in classified
                 ],
                 "hours": hours,
             },
-            "conditions": classified,  # Lista ya clasificada por hora
+            "emergency_numbers": EMERGENCY_NUMBERS,
+            "conditions": classified,
             "metadata": {
-                "generated_at": "now",
-                "api_source": "open-meteo-marine",
-                "forecast_days": min(hours // 24 + 1, 7),
-            }
+                "generated_at": datetime.now(timezone.utc).isoformat(),
+                "api_source": "open-meteo-marine+forecast",
+                "forecast_days": forecast_days,
+                "cache_ttl_seconds": CACHE_TTL_SECONDS,
+            },
         }
-        
+
+        _conditions_cache[cache_key] = (now_ts, payload)
+        return payload
+
     except HTTPException:
         raise
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error interno: {str(e)}")
