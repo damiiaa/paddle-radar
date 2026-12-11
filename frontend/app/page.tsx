@@ -129,7 +129,7 @@ export default function MapPage() {
   useEffect(() => {
     setLoading(true)
     Promise.all([
-      fetch(`${API_URL}?hours=24&mode=combined`).then((res) => {
+      fetch(`${API_URL}?hours=48&mode=combined`).then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`)
         return res.json()
       }),
@@ -521,11 +521,15 @@ export default function MapPage() {
         </div>
       )}
 
-      {/* Bottom 24h Time Slider */}
-      <div className="absolute bottom-4 left-1/2 z-10 flex w-[92vw] max-w-xl -translate-x-1/2 flex-col gap-1.5 rounded-xl bg-slate-900/90 px-4 py-3 shadow-xl backdrop-blur border border-slate-700/70">
+      {/* Bottom 48h Windy-style Time Scrubber */}
+      <div className="absolute bottom-4 left-1/2 z-10 flex w-[94vw] max-w-2xl -translate-x-1/2 flex-col gap-1.5 rounded-xl bg-slate-900/92 px-4 py-3 shadow-xl backdrop-blur border border-slate-700/70">
         <div className="flex items-center justify-between text-xs">
-          <span className="font-semibold text-slate-200">Previsión horaria</span>
-          <span className="font-mono text-sky-300">{formatHourLabel(currentTimestamp, selectedHour)}</span>
+          <span className="font-semibold text-slate-200">
+            {selectedHour < 24 ? "Hoy" : "Mañana"} · Previsión 48h
+          </span>
+          <span className="rounded-md bg-sky-500/20 px-2 py-0.5 font-mono font-bold text-sky-300 border border-sky-500/30">
+            {formatHourLabel(currentTimestamp, selectedHour)}
+          </span>
         </div>
         <input
           type="range"
@@ -533,8 +537,32 @@ export default function MapPage() {
           max={maxHourIndex}
           value={selectedHour}
           onChange={(e) => setSelectedHour(parseInt(e.target.value, 10))}
-          className="w-full accent-sky-500 cursor-pointer"
+          className="w-full accent-sky-400 cursor-pointer"
         />
+        <div className="grid gap-0.5 text-[10px] font-mono text-slate-400" style={{ gridTemplateColumns: "repeat(16, minmax(0, 1fr))" }}>
+          {Array.from({ length: Math.min(16, Math.ceil((maxHourIndex + 1) / 3)) }, (_, k) => k * 3).map((hIdx) => {
+            const isActive = Math.abs(selectedHour - hIdx) <= 1
+            const hourLabel = String(hIdx % 24).padStart(2, "0")
+            return (
+              <button
+                key={hIdx}
+                type="button"
+                onClick={() => setSelectedHour(Math.min(hIdx, maxHourIndex))}
+                className={`rounded py-0.5 text-center transition ${
+                  hIdx === 24 ? "border-l border-slate-600/80" : ""
+                } ${isActive ? "bg-sky-500/20 font-bold text-sky-300" : "hover:text-slate-200"}`}
+              >
+                {hourLabel}
+              </button>
+            )
+          })}
+        </div>
+        <div className="grid grid-cols-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+          <span className={selectedHour < 24 ? "text-sky-300" : ""}>Hoy</span>
+          <span className={`border-l border-slate-700 pl-1.5 ${selectedHour >= 24 ? "text-sky-300" : ""}`}>
+            Mañana
+          </span>
+        </div>
       </div>
     </div>
   )

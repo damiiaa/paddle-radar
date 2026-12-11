@@ -3,7 +3,7 @@
   "compilerOptions": {
     // Environment Settings
     // See also https://aka.ms/tsconfig/module
-    "module": "commonjs",
+    "module": "esnext",
     "target": "esnext",
     "types": [],
     // For nodejs:
@@ -27,13 +27,13 @@
     // Recommended Options
     "strict": true,
     "jsx": "preserve",
-    "verbatimModuleSyntax": true,
+    "verbatimModuleSyntax": false,
     "isolatedModules": true,
-    "noUncheckedSideEffectImports": true,
+    "noUncheckedSideEffectImports": false,
     "moduleDetection": "force",
     "skipLibCheck": true,
     "esModuleInterop": true,
-    "moduleResolution": "node10",
+    "moduleResolution": "bundler",
     "lib": [
       "dom",
       "dom.iterable",

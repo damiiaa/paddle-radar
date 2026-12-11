@@ -7,10 +7,14 @@ const nextConfig = {
   env: {
     OPEN_METEO_BASE: 'https://marine-api.open-meteo.com/v1/marine',
   },
-  output: 'standalone',
-  webpack: (config) => {
-    config.resolve.fallback = { ...config.resolve.fallback, 'fs': false, 'tls': false, 'net': false }
-    return config
+  output: 'export',
+  images: {
+    unoptimized: true,
   },
-}
-module.exports = nextConfig
+  webpack: (config) => {
+    config.resolve.fallback = { ...config.resolve.fallback, fs: false, tls: false, net: false };
+    return config;
+  },
+};
+
+export default nextConfig;
