@@ -22,7 +22,8 @@ const MAP_STYLE = {
   layers: [{ id: "osm-tiles", type: "raster", source: "osm" }],
 }
 
-const API_URL = "http://localhost:8000/api/conditions"
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
+const API_URL = `${API_BASE}/api/conditions`
 
 export default function MapPage() {
   const mapContainerRef = useRef<HTMLDivElement>(null)
@@ -139,9 +140,13 @@ export default function MapPage() {
       <div style={{ position: "absolute", top: 10, left: 10, background: "rgba(0,0,0,0.7)", color: "#fff", padding: "8px 16px", borderRadius: 8, zIndex: 10, fontSize: 14 }}>
         PaddleRadar — Hora {selectedHour} de {data[0]?.classified_hours.length || 0}
         <br />
-        <span style={{ color: data[0]?.classified_hours[selectedHour]?.nivel === "rojo" ? "#ef4444" : data[0]?.classified_hours[selectedHour]?.nivel === "amarillo" ? "#f59e0b" : "#22c55e", fontWeight: "bold" }}>
-          {data[0]?.classified_hours[selectedHour]?.nivel.toUpperCase()}
-        </span>
+        {error ? (
+          <span style={{ color: "#ef4444", fontWeight: "bold" }}>Error API: {error}</span>
+        ) : (
+          <span style={{ color: data[0]?.classified_hours[selectedHour]?.nivel === "rojo" ? "#ef4444" : data[0]?.classified_hours[selectedHour]?.nivel === "amarillo" ? "#f59e0b" : "#22c55e", fontWeight: "bold" }}>
+            {data[0]?.classified_hours[selectedHour]?.nivel?.toUpperCase() || "CARGANDO..."}
+          </span>
+        )}
       </div>
       <div style={{ position: "absolute", bottom: 20, left: "50%", transform: "translateX(-50%)", background: "rgba(0,0,0,0.7)", color: "#fff", padding: "8px 20px", borderRadius: 8, zIndex: 10, display: "flex", alignItems: "center", gap: 12 }}>
         <label>Hora:</label>
