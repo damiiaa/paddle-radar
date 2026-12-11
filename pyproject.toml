@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.backends._legacy:_Backend"
+
+[project]
+name = "paddleradar"
+version = "0.1.0"
+description = "Interactive paddle surf safety map with traffic light conditions"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+    "httpx[http2]",
+    "pydantic[dotenv]",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "black",
+    "isort",
+]
+
+[tool.black]
+line-length = 88
+target-version = ["python 3.12"]
+
+[tool.isort]
+profile = "black"
