@@ -4,7 +4,9 @@ Combina zonas curadas de España e Italia (zones.py) con puntos de grilla coster
 a intervalos regulares y sus ángulos normales de costa (`coast_normal_deg`).
 """
 
+import json
 import math
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from app.data.zones import ITALY_ZONES, SPAIN_ZONES, get_all_zones
@@ -204,7 +206,15 @@ def get_coastal_points(
             return []
         return [dict(p) for p in SPAIN_COAST_APPROX["points"]]
 
-    # mode == "combined" (default)
+    # mode == "combined" (default): cargar grilla densa de 348 puntos si está disponible
+    dense_path = Path(__file__).resolve().parent.parent / "data" / "dense_grid_points.json"
+    if dense_path.exists():
+        with open(dense_path, "r", encoding="utf-8") as f:
+            dense_pts: List[Dict[str, Any]] = json.load(f)
+        if norm_country and norm_country != "ALL":
+            return [p for p in dense_pts if p.get("country") == norm_country]
+        return dense_pts
+
     combined: List[Dict[str, Any]] = [_normalize_zone_point(z) for z in get_all_zones(norm_country)]
 
     if include_spain:

@@ -230,14 +230,42 @@ export default function MapPage() {
     return features
   }
 
+  function buildPlainReasons(props: any): string[] {
+    const reasons: string[] = []
+    const vOff = Number(props.v_off ?? 0)
+    const wind = Number(props.wind_speed ?? 0)
+    const wave = Number(props.wave_height ?? 0)
+    const steep = props.peralte != null ? Number(props.peralte) : 0
+
+    if (vOff > 15) reasons.push("💨 Viento fuerte de tierra (terral): te empujaría mar adentro y costaría mucho volver.")
+    else if (vOff > 5) reasons.push("💨 Brisa de tierra (terral moderado): tiende a alejarte de la orilla; no te separes mucho.")
+
+    if (wind > 28) reasons.push("🌬️ Viento muy fuerte: difícil avanzar y mantener el rumbo.")
+    else if (wind > 18) reasons.push("🌬️ Viento moderado: notarás resistencia al remar.")
+
+    if (wave > 1.2) reasons.push("🌊 Olas grandes (>1.2 m): difícil mantener el equilibrio.")
+    else if (wave > 0.6) reasons.push("🌊 Oleaje moderado (>0.6 m): la tabla se moverá bastante.")
+
+    if (steep > 0.08) reasons.push("⚡ Mar muy picado (chop): olas cortas y seguidas que desestabilizan mucho.")
+    else if (steep > 0.04) reasons.push("⚡ Agua movida (chop): olitas cortas algo incómodas.")
+
+    if (reasons.length === 0) {
+      reasons.push("✅ Mar en calma y viento suave: condiciones ideales para remar con seguridad.")
+    }
+    return reasons
+  }
+
   function openRichPopup(map: any, lngLat: [number, number], props: any) {
     if (popupRef.current) {
       popupRef.current.remove()
     }
     const nivel = String(props.nivel || "verde").toUpperCase()
     const badgeColor = NIVEL_COLORS[(props.nivel as SemaforoNivel) || "verde"]
+    const plainReasons = buildPlainReasons(props)
+      .map((r) => `<div style="margin-bottom:4px;">${r}</div>`)
+      .join("")
     const html = `
-      <div style="font-family:system-ui,sans-serif;min-width:210px;color:#0f172a;font-size:12px;line-height:1.45;">
+      <div style="font-family:system-ui,sans-serif;min-width:230px;max-width:280px;color:#0f172a;font-size:12px;line-height:1.45;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
           <div>
             <strong style="font-size:13px;">${props.name}</strong>
@@ -245,16 +273,13 @@ export default function MapPage() {
           </div>
           <span style="background:${badgeColor};color:#fff;padding:2px 8px;border-radius:999px;font-weight:700;font-size:11px;">${nivel}</span>
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;border-top:1px solid #e2e8f0;padding-top:6px;">
-          <div>🌊 Oleaje H: <strong>${props.wave_height ?? "—"} m</strong></div>
-          <div>⏱️ Período T: <strong>${props.wave_period ?? "—"} s</strong></div>
-          <div>💨 Viento |v|: <strong>${props.wind_speed ?? "—"} km/h</strong></div>
-          <div>🌬️ Terral v_off: <strong>${props.v_off ?? "—"} km/h</strong></div>
-          <div>📐 Peralte S: <strong>${props.peralte ?? "—"}</strong></div>
-          <div>🌡️ Agua: <strong>${props.sst ?? "—"} °C</strong></div>
+        <div style="border-top:1px solid #e2e8f0;padding-top:6px;margin-bottom:6px;color:#1e293b;">
+          ${plainReasons}
         </div>
-        <div style="margin-top:6px;padding-top:5px;border-top:1px solid #e2e8f0;font-size:11px;color:#475569;">
-          Rama A: <b>${props.rama_a}</b> · B: <b>${props.rama_b}</b> · C: <b>${props.rama_c}</b>
+        <div style="display:flex;justify-content:space-between;border-top:1px solid #e2e8f0;padding-top:5px;font-size:11px;color:#475569;">
+          <span>💨 ${props.wind_speed ?? "—"} km/h</span>
+          <span>🌊 ${props.wave_height ?? "—"} m</span>
+          <span>🌡️ ${props.sst ?? "—"} °C</span>
         </div>
       </div>
     `
