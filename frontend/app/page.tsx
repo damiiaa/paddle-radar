@@ -77,6 +77,7 @@ const MAP_STYLE = {
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
 const API_URL = `${API_BASE}/api/conditions`
+const SEA_ZONES_URL = `${API_BASE}/api/sea-zones`
 
 const NIVEL_COLORS: Record<SemaforoNivel, string> = {
   verde: "#22c55e",
@@ -116,9 +117,9 @@ export default function MapPage() {
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<any>(null)
   const popupRef = useRef<any>(null)
-  const conditionsRef = useRef<ConditionPoint[]>([])
 
   const [data, setData] = useState<ConditionPoint[]>([])
+  const [seaZonesGeo, setSeaZonesGeo] = useState<any | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [selectedHour, setSelectedHour] = useState(0)
@@ -127,20 +128,27 @@ export default function MapPage() {
 
   useEffect(() => {
     setLoading(true)
-    fetch(`${API_URL}?hours=24&mode=combined`)
-      .then((res) => {
+    Promise.all([
+      fetch(`${API_URL}?hours=24&mode=combined`).then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`)
         return res.json()
-      })
-      .then((json) => {
-        if (json.success && Array.isArray(json.conditions)) {
-          setData(json.conditions)
-          conditionsRef.current = json.conditions
-          if (json.conditions.length > 0) {
-            setSelectedPointId(json.conditions[0].id)
+      }),
+      fetch(SEA_ZONES_URL).then((res) => {
+        if (!res.ok) throw new Error(`Sea zones HTTP ${res.status}`)
+        return res.json()
+      }),
+    ])
+      .then(([condJson, seaJson]) => {
+        if (condJson.success && Array.isArray(condJson.conditions)) {
+          setData(condJson.conditions)
+          if (condJson.conditions.length > 0) {
+            setSelectedPointId(condJson.conditions[0].id)
           }
         } else {
           setError("Respuesta inesperada del backend")
+        }
+        if (seaJson && Array.isArray(seaJson.features)) {
+          setSeaZonesGeo(seaJson)
         }
         setLoading(false)
       })
@@ -183,22 +191,29 @@ export default function MapPage() {
 
   const currentTimestamp = data[0]?.classified_hours[selectedHour]?.hora
 
-  function buildFeatures(points: ConditionPoint[], hourIdx: number, highlightId: string | null) {
-    return points.map((point) => {
-      const hourData = point.classified_hours[hourIdx]
+  function buildSeaZoneFeatures(points: ConditionPoint[], hourIdx: number, highlightId: string | null) {
+    if (!seaZonesGeo?.features) return []
+    const byId = new Map(points.map((p) => [p.id, p]))
+    const features: any[] = []
+    for (const feat of seaZonesGeo.features) {
+      const pt = byId.get(feat.properties.id)
+      if (!pt) continue
+      const hourData = pt.classified_hours[hourIdx]
       const nivel: SemaforoNivel = hourData?.nivel ?? "verde"
       const m = hourData?.clasificacion
-      return {
+      features.push({
         type: "Feature",
-        geometry: { type: "Point", coordinates: [point.longitude, point.latitude] },
+        geometry: feat.geometry,
         properties: {
-          id: point.id,
-          name: point.name,
-          region: point.region,
-          country: point.country,
+          id: pt.id,
+          name: pt.name,
+          region: pt.region,
+          country: pt.country,
+          lat: pt.latitude,
+          lon: pt.longitude,
           nivel,
           color: NIVEL_COLORS[nivel],
-          is_selected: point.id === highlightId ? 1 : 0,
+          is_selected: pt.id === highlightId ? 1 : 0,
           rama_a: hourData?.rama_a ?? "verde",
           rama_b: hourData?.rama_b ?? "verde",
           rama_c: hourData?.rama_c ?? "verde",
@@ -210,8 +225,9 @@ export default function MapPage() {
           peralte: m?.peralte_S ?? null,
           sst: m?.sea_surface_temperature_c ?? null,
         },
-      }
-    })
+      })
+    }
+    return features
   }
 
   function openRichPopup(map: any, lngLat: [number, number], props: any) {
@@ -249,7 +265,7 @@ export default function MapPage() {
   }
 
   useEffect(() => {
-    if (!mapContainerRef.current || mapRef.current || data.length === 0) return
+    if (!mapContainerRef.current || mapRef.current || data.length === 0 || !seaZonesGeo) return
     if (typeof window === "undefined" || !window.maplibregl) return
 
     const map = new window.maplibregl.Map({
@@ -264,67 +280,74 @@ export default function MapPage() {
     map.addControl(new window.maplibregl.NavigationControl(), "bottom-right")
 
     map.on("load", () => {
-      const features = buildFeatures(filteredPoints, selectedHour, selectedPointId)
-      map.addSource("semaforo-source", {
+      const features = buildSeaZoneFeatures(filteredPoints, selectedHour, selectedPointId)
+      map.addSource("sea-zones-source", {
         type: "geojson",
         data: { type: "FeatureCollection", features },
       })
       map.addLayer({
-        id: "semaforo-layer",
-        type: "circle",
-        source: "semaforo-source",
+        id: "sea-zones-fill",
+        type: "fill",
+        source: "sea-zones-source",
         paint: {
-          "circle-radius": [
+          "fill-color": ["get", "color"],
+          "fill-opacity": [
             "case",
             ["==", ["get", "is_selected"], 1],
-            11,
-            ["interpolate", ["linear"], ["zoom"], 3, 5.5, 6, 8, 10, 11],
+            0.68,
+            0.46,
           ],
-          "circle-color": ["get", "color"],
-          "circle-stroke-color": [
+        },
+      })
+      map.addLayer({
+        id: "sea-zones-outline",
+        type: "line",
+        source: "sea-zones-source",
+        paint: {
+          "line-color": [
             "case",
             ["==", ["get", "is_selected"], 1],
             "#0f172a",
             "#ffffff",
           ],
-          "circle-stroke-width": [
+          "line-width": [
             "case",
             ["==", ["get", "is_selected"], 1],
-            2.5,
-            1.5,
+            2.4,
+            0.8,
           ],
-          "circle-opacity": 0.92,
+          "line-opacity": 0.75,
         },
       })
 
-      map.on("click", "semaforo-layer", (e: any) => {
+      map.on("click", "sea-zones-fill", (e: any) => {
         const feat = e.features?.[0]
         if (!feat) return
         const props = feat.properties
         setSelectedPointId(props.id)
-        openRichPopup(map, feat.geometry.coordinates, props)
+        openRichPopup(map, [e.lngLat.lng, e.lngLat.lat], props)
       })
 
-      map.on("mouseenter", "semaforo-layer", () => {
+      map.on("mouseenter", "sea-zones-fill", () => {
         map.getCanvas().style.cursor = "pointer"
       })
-      map.on("mouseleave", "semaforo-layer", () => {
+      map.on("mouseleave", "sea-zones-fill", () => {
         map.getCanvas().style.cursor = ""
       })
 
       mapRef.current = map
     })
-  }, [data])
+  }, [data, seaZonesGeo])
 
   useEffect(() => {
     const map = mapRef.current
-    if (!map || !map.loaded()) return
-    const source = map.getSource("semaforo-source")
+    if (!map || !map.loaded() || !seaZonesGeo) return
+    const source = map.getSource("sea-zones-source")
     if (source) {
-      const features = buildFeatures(filteredPoints, selectedHour, selectedPointId)
+      const features = buildSeaZoneFeatures(filteredPoints, selectedHour, selectedPointId)
       source.setData({ type: "FeatureCollection", features })
     }
-  }, [filteredPoints, selectedHour, selectedPointId])
+  }, [filteredPoints, selectedHour, selectedPointId, seaZonesGeo])
 
   function handleRegionSelect(region: RegionConfig) {
     setActiveRegion(region.key)

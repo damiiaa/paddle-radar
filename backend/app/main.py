@@ -1,5 +1,7 @@
+import json
 import time
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
 from fastapi import FastAPI, HTTPException
@@ -27,6 +29,17 @@ app.add_middleware(
 CACHE_TTL_SECONDS = 300
 _conditions_cache: Dict[Tuple[Optional[str], str, Optional[str], Optional[float], int], Tuple[float, Dict[str, Any]]] = {}
 
+_SEA_ZONES_PATH = Path(__file__).resolve().parent / "data" / "coastal_sea_zones.geojson"
+_SEA_ZONES_GEOJSON: Optional[Dict[str, Any]] = None
+
+
+def _load_sea_zones_geojson() -> Dict[str, Any]:
+    global _SEA_ZONES_GEOJSON
+    if _SEA_ZONES_GEOJSON is None:
+        with open(_SEA_ZONES_PATH, "r", encoding="utf-8") as f:
+            _SEA_ZONES_GEOJSON = json.load(f)
+    return _SEA_ZONES_GEOJSON
+
 
 @app.get("/")
 async def root():
@@ -48,6 +61,19 @@ async def get_zones(country: Optional[str] = None) -> Dict[str, Any]:
         "zones": zones,
         "emergency_numbers": EMERGENCY_NUMBERS,
     }
+
+
+@app.get("/api/sea-zones")
+async def get_sea_zones(country: Optional[str] = None) -> Dict[str, Any]:
+    """Devuelve los polígonos de mar costero sombreados (Natural Earth 10m) para España e Italia."""
+    geojson = _load_sea_zones_geojson()
+    if country and country.strip().upper() not in ("", "ALL"):
+        code = country.strip().upper()
+        return {
+            "type": "FeatureCollection",
+            "features": [f for f in geojson["features"] if f["properties"].get("country") == code],
+        }
+    return geojson
 
 
 @app.get("/api/conditions")
