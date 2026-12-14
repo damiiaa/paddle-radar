@@ -814,90 +814,194 @@ export default function MapPage() {
       {/* Background Interactive MapLibre Canvas (explicitly z-0) */}
       <div ref={mapContainerRef} id="map-container" className="fixed inset-0 z-0 h-full w-full" />
 
-      {/* Floating Top Header + Engaging CTA Banner (z-20) */}
-      <header className="pointer-events-none fixed top-3 left-3 right-3 z-20 flex flex-col gap-2">
-        <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[rgba(148,163,184,0.2)] bg-[rgba(10,20,34,0.92)] px-4 py-2.5 shadow-2xl backdrop-blur-md">
-          <div className="flex items-center gap-2.5">
-            <div
-              className="h-[13px] w-[13px] shrink-0 rounded-full shadow-[0_0_12px_rgba(56,189,248,0.45)]"
-              style={{
-                background:
-                  "conic-gradient(#22c55e 0 120deg, #f59e0b 120deg 240deg, #ef4444 240deg 360deg)",
-              }}
-            />
-            <h1 className="text-[17px] font-extrabold tracking-tight text-[#f1f5f9]">
-              🏄‍♂️ PaddleRadar
-            </h1>
-            <span className="hidden sm:inline-block rounded-full border border-[rgba(56,189,248,0.3)] bg-[rgba(56,189,248,0.14)] px-2 py-0.5 text-[11px] font-semibold text-[#bae6fd] tabular-nums">
-              {filteredPoints.length} {t.zonesCount}
-            </span>
-          </div>
+      {/* Floating Top Stack: Header + CTA + Legend + Mobile HUD Toggle (z-20, zero overlap) */}
+      <div className="pointer-events-none fixed top-2.5 left-2.5 right-2.5 md:top-3 md:left-3 md:right-3 z-20 flex flex-col gap-2">
+        <header className="pointer-events-auto flex flex-col gap-2 rounded-[14px] border border-[rgba(148,163,184,0.2)] bg-[rgba(10,20,34,0.92)] px-3 py-2 md:px-4 md:py-2.5 shadow-2xl backdrop-blur-md">
+          <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <div
+                  className="h-[13px] w-[13px] shrink-0 rounded-full shadow-[0_0_12px_rgba(56,189,248,0.45)]"
+                  style={{
+                    background:
+                      "conic-gradient(#22c55e 0 120deg, #f59e0b 120deg 240deg, #ef4444 240deg 360deg)",
+                  }}
+                />
+                <h1 className="text-[16px] md:text-[17px] font-extrabold tracking-tight text-[#f1f5f9]">
+                  🏄‍♂️ PaddleRadar
+                </h1>
+                <span className="rounded-full border border-[rgba(56,189,248,0.3)] bg-[rgba(56,189,248,0.14)] px-2 py-0.5 text-[10.5px] md:text-[11px] font-semibold text-[#bae6fd] tabular-nums">
+                  {filteredPoints.length} {t.zonesCount}
+                </span>
+              </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            {REGIONS.map((region) => {
-              const isActive = activeRegion === region.key
-              return (
-                <button
-                  key={region.key}
-                  type="button"
-                  onClick={() => handleRegionSelect(region)}
-                  className={`rounded-full border px-3 py-1 text-[12px] font-medium transition ${
-                    isActive
-                      ? "border-[#38bdf8] bg-[rgba(56,189,248,0.2)] text-[#e0f2fe]"
-                      : "border-[rgba(148,163,184,0.2)] bg-[rgba(30,41,59,0.85)] text-[#94a3b8] hover:border-[rgba(148,163,184,0.45)] hover:text-[#f1f5f9]"
-                  }`}
-                >
-                  {t.regions[region.key]}
-                </button>
-              )
-            })}
-            <button
-              type="button"
-              onClick={() => setLang((prev) => (prev === "es" ? "it" : "es"))}
-              className="ml-1 rounded-lg border border-[rgba(148,163,184,0.25)] bg-[rgba(30,41,59,0.95)] px-2.5 py-1 text-[12px] font-bold text-[#f1f5f9] transition hover:border-[#38bdf8]"
-            >
-              {lang === "es" ? "ES · 112" : "IT · 118"}
-            </button>
-          </div>
-        </div>
+              <button
+                type="button"
+                onClick={() => setLang((prev) => (prev === "es" ? "it" : "es"))}
+                className="md:hidden shrink-0 rounded-lg border border-[rgba(148,163,184,0.25)] bg-[rgba(30,41,59,0.95)] px-2.5 py-1 text-[11.5px] font-bold text-[#f1f5f9] transition hover:border-[#38bdf8]"
+              >
+                {lang === "es" ? "ES · 112" : "IT · 118"}
+              </button>
+            </div>
 
-        {/* Engaging CTA Banner (hidden on very small screens to keep map clear) */}
+            <div className="flex flex-nowrap md:flex-wrap items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 md:pb-0">
+              {REGIONS.map((region) => {
+                const isActive = activeRegion === region.key
+                return (
+                  <button
+                    key={region.key}
+                    type="button"
+                    onClick={() => handleRegionSelect(region)}
+                    className={`shrink-0 rounded-full border px-2.5 py-1 md:px-3 text-[11.5px] md:text-[12px] font-medium transition ${
+                      isActive
+                        ? "border-[#38bdf8] bg-[rgba(56,189,248,0.2)] text-[#e0f2fe]"
+                        : "border-[rgba(148,163,184,0.2)] bg-[rgba(30,41,59,0.85)] text-[#94a3b8] hover:border-[rgba(148,163,184,0.45)] hover:text-[#f1f5f9]"
+                    }`}
+                  >
+                    {t.regions[region.key]}
+                  </button>
+                )
+              })}
+              <button
+                type="button"
+                onClick={() => setLang((prev) => (prev === "es" ? "it" : "es"))}
+                className="hidden md:inline-flex shrink-0 ml-1 rounded-lg border border-[rgba(148,163,184,0.25)] bg-[rgba(30,41,59,0.95)] px-2.5 py-1 text-[12px] font-bold text-[#f1f5f9] transition hover:border-[#38bdf8]"
+              >
+                {lang === "es" ? "ES · 112" : "IT · 118"}
+              </button>
+            </div>
+          </div>
+        </header>
+
+        {/* Engaging CTA Banner (desktop only so mobile map stays spacious) */}
         <div className="pointer-events-auto hidden md:flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[rgba(56,189,248,0.28)] bg-[linear-gradient(90deg,rgba(56,189,248,0.16),rgba(34,197,94,0.12))] bg-[rgba(10,20,34,0.88)] px-3.5 py-2 text-[12.5px] leading-snug shadow-lg backdrop-blur-md">
           <strong className="text-[#e0f2fe]">{t.ctaTitle}</strong>
           <span className="text-[#cbd5e1]">{t.ctaDesc}</span>
         </div>
-      </header>
 
-      {/* Floating Legend & Live Semáforo Counters (z-20) */}
-      <div className="pointer-events-none fixed top-[118px] sm:top-[76px] md:top-[116px] left-3 z-20 flex flex-wrap items-center gap-2">
-        <div className="pointer-events-auto flex items-center gap-3 rounded-[10px] border border-[rgba(148,163,184,0.2)] bg-[rgba(13,25,42,0.94)] px-3 py-2 text-[12px] shadow-xl backdrop-blur-md tabular-nums">
-          {error ? (
-            <span className="font-semibold text-[#fca5a5]">Error API: {error}</span>
-          ) : loading ? (
-            <span className="text-[#94a3b8]">{t.loading}</span>
-          ) : (
-            <>
-              <div className="flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-[3px] bg-[#22c55e]" />
-                <span className="text-[#cbd5e1]">{t.v}</span>
-                <strong className="text-white">{counts.verde}</strong>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-[3px] bg-[#f59e0b]" />
-                <span className="text-[#cbd5e1]">{t.a}</span>
-                <strong className="text-white">{counts.amarillo}</strong>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-[3px] bg-[#ef4444]" />
-                <span className="text-[#cbd5e1]">{t.r}</span>
-                <strong className="text-white">{counts.rojo}</strong>
-              </div>
-            </>
+        {/* Row 2: Legend Counters (left) + Mobile Spot Pill (right) */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="pointer-events-auto flex items-center gap-2 md:gap-3 rounded-[10px] border border-[rgba(148,163,184,0.2)] bg-[rgba(13,25,42,0.94)] px-2.5 py-1.5 md:px-3 md:py-2 text-[11px] md:text-[12px] shadow-xl backdrop-blur-md tabular-nums">
+            {error ? (
+              <span className="font-semibold text-[#fca5a5]">Error API: {error}</span>
+            ) : loading ? (
+              <span className="text-[#94a3b8]">{t.loading}</span>
+            ) : (
+              <>
+                <div className="flex items-center gap-1">
+                  <span className="h-2.5 w-2.5 rounded-[3px] bg-[#22c55e]" />
+                  <span className="hidden sm:inline text-[#cbd5e1]">{t.v}</span>
+                  <strong className="text-white">{counts.verde}</strong>
+                </div>
+                <div className="flex items-center gap-1">
+                  <span className="h-2.5 w-2.5 rounded-[3px] bg-[#f59e0b]" />
+                  <span className="hidden sm:inline text-[#cbd5e1]">{t.a}</span>
+                  <strong className="text-white">{counts.amarillo}</strong>
+                </div>
+                <div className="flex items-center gap-1">
+                  <span className="h-2.5 w-2.5 rounded-[3px] bg-[#ef4444]" />
+                  <span className="hidden sm:inline text-[#cbd5e1]">{t.r}</span>
+                  <strong className="text-white">{counts.rojo}</strong>
+                </div>
+              </>
+            )}
+          </div>
+
+          {selectedPoint && selectedHourData && (
+            <button
+              type="button"
+              onClick={() => setHudExpandedMobile((prev) => !prev)}
+              className="pointer-events-auto md:hidden flex min-w-0 max-w-[52vw] items-center gap-1.5 rounded-[10px] border border-[rgba(148,163,184,0.25)] bg-[rgba(13,25,42,0.94)] px-2.5 py-1.5 text-[11.5px] font-bold text-[#f1f5f9] shadow-xl backdrop-blur-md"
+            >
+              <span
+                className="h-2.5 w-2.5 shrink-0 rounded-full"
+                style={{ backgroundColor: NIVEL_COLORS[selectedHourData.nivel] }}
+              />
+              <span className="truncate">{selectedPoint.name}</span>
+              <span className="shrink-0 text-[#38bdf8]">{hudExpandedMobile ? "✕" : "ⓘ"}</span>
+            </button>
           )}
         </div>
+
+        {/* Mobile Expanded HUD Drawer (flows cleanly inside top stack, never overlaps) */}
+        {selectedPoint && selectedHourData && hudExpandedMobile && (
+          <div className="pointer-events-auto md:hidden w-full max-w-[360px] self-end max-h-[46vh] overflow-y-auto hud-scroll rounded-[14px] border border-[rgba(148,163,184,0.25)] bg-[rgba(13,25,42,0.96)] p-3.5 shadow-2xl backdrop-blur-md flex flex-col gap-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <div className="text-[15px] font-bold text-white">{selectedPoint.name}</div>
+                <div className="text-[11px] text-[#94a3b8]">
+                  {selectedPoint.region} · {selectedPoint.country}
+                </div>
+              </div>
+              <span
+                className="shrink-0 rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold uppercase text-[#07111e]"
+                style={{ backgroundColor: NIVEL_COLORS[selectedHourData.nivel] }}
+              >
+                {selectedHourData.nivel}
+              </span>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              {plainReasons.map((r, i) => (
+                <div
+                  key={i}
+                  className={`rounded-lg border-l-[3px] bg-[rgba(30,41,59,0.55)] px-2.5 py-1.5 text-[12px] text-[#e2e8f0] ${
+                    r.lvl === "verde"
+                      ? "border-l-[#22c55e]"
+                      : r.lvl === "amarillo"
+                      ? "border-l-[#f59e0b]"
+                      : "border-l-[#ef4444]"
+                  }`}
+                >
+                  {r.text}
+                </div>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-3 gap-1.5 text-[11px]">
+              <div className="rounded-lg bg-[rgba(15,23,42,0.65)] p-2">
+                <div className="text-[#94a3b8]">{t.wind}</div>
+                <div className="font-bold text-white tabular-nums">
+                  {selectedHourData.clasificacion.wind_speed_kmh ?? "—"} km/h
+                </div>
+                <div className="text-[10.5px] font-medium text-[#38bdf8] tabular-nums">
+                  {selectedHourData.clasificacion.wind_speed_kmh != null
+                    ? `${Math.round(selectedHourData.clasificacion.wind_speed_kmh / 1.852)} kt`
+                    : "—"}
+                </div>
+              </div>
+              <div className="rounded-lg bg-[rgba(15,23,42,0.65)] p-2">
+                <div className="text-[#94a3b8]">{t.wave}</div>
+                <div className="font-bold text-white tabular-nums">
+                  {isSelectedLake
+                    ? t.lakeBadge
+                    : `${selectedHourData.clasificacion.wave_height_m ?? "—"} m`}
+                </div>
+              </div>
+              <div className="rounded-lg bg-[rgba(15,23,42,0.65)] p-2">
+                <div className="text-[#94a3b8]">{t.temp}</div>
+                <div className="font-bold text-white tabular-nums">
+                  {selectedHourData.clasificacion.sea_surface_temperature_c ?? "—"} °C
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between border-t border-[rgba(148,163,184,0.2)] pt-2 text-[11px] text-[#94a3b8] tabular-nums">
+              <span>
+                🆘 {t.emerg}:{" "}
+                <strong className="text-[#fca5a5]">
+                  {selectedPoint.country === "IT" ? "118" : "112"}
+                </strong>
+              </span>
+              <span>
+                {selectedPoint.latitude.toFixed(2)}°, {selectedPoint.longitude.toFixed(2)}°
+              </span>
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* Floating Right Zone Inspector HUD (z-20) */}
+      {/* Floating Right Zone Inspector HUD (z-20, desktop md+) */}
       {selectedPoint && selectedHourData && (
         <aside className="pointer-events-auto fixed right-3 top-[116px] bottom-[106px] z-20 hidden md:flex w-[370px] flex-col gap-3 overflow-y-auto hud-scroll rounded-[14px] border border-[rgba(148,163,184,0.2)] bg-[rgba(13,25,42,0.94)] p-4 shadow-2xl backdrop-blur-md">
           <div>
@@ -1018,163 +1122,99 @@ export default function MapPage() {
         </aside>
       )}
 
-      {/* Mobile Compact HUD Drawer Toggle (z-20, visible < md) */}
-      {selectedPoint && selectedHourData && (
-        <div className="pointer-events-auto fixed right-3 top-[118px] sm:top-[76px] z-20 md:hidden">
+      {/* Floating Bottom 48h Windy-Style Timeline Bar (z-20) */}
+      <div className="pointer-events-auto fixed bottom-2.5 left-2.5 right-2.5 md:bottom-3 md:left-3 md:right-[396px] z-20 flex flex-col gap-1.5 rounded-[14px] border border-[rgba(148,163,184,0.2)] bg-[rgba(10,20,34,0.94)] px-3 py-2 md:px-3.5 md:py-2.5 shadow-2xl backdrop-blur-md">
+        <div className="flex sm:hidden items-center justify-between text-[11px]">
+          <span className="font-semibold text-[#94a3b8]">
+            {selectedHour < 24 ? t.today : t.tomorrow}
+          </span>
+          <span className="rounded-md border border-[rgba(56,189,248,0.35)] bg-[rgba(56,189,248,0.14)] px-2 py-0.5 font-bold text-[#e0f2fe] tabular-nums">
+            {formatHourTag(currentTimestamp, selectedHour, t)}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2.5 md:gap-3">
           <button
             type="button"
-            onClick={() => setHudExpandedMobile((prev) => !prev)}
-            className="flex items-center gap-2 rounded-[10px] border border-[rgba(148,163,184,0.25)] bg-[rgba(13,25,42,0.94)] px-3 py-2 text-[12px] font-bold text-[#f1f5f9] shadow-xl backdrop-blur-md"
+            onClick={() => setIsPlaying((prev) => !prev)}
+            aria-label={isPlaying ? "Pause" : "Play"}
+            className="flex h-[32px] w-[32px] md:h-[34px] md:w-[34px] shrink-0 items-center justify-center rounded-full border border-[#38bdf8] bg-[rgba(56,189,248,0.18)] text-[12px] md:text-[13px] font-bold text-[#e0f2fe] transition hover:bg-[rgba(56,189,248,0.32)]"
           >
-            <span
-              className="h-2.5 w-2.5 rounded-full"
-              style={{ backgroundColor: NIVEL_COLORS[selectedHourData.nivel] }}
-            />
-            <span className="max-w-[120px] truncate">{selectedPoint.name}</span>
-            <span className="text-[#38bdf8]">{hudExpandedMobile ? "✕" : "ⓘ"}</span>
+            {isPlaying ? "⏸" : "▶"}
           </button>
 
-          {hudExpandedMobile && (
-            <div className="mt-2 w-[calc(100vw-24px)] max-w-[340px] max-h-[55vh] overflow-y-auto hud-scroll rounded-[14px] border border-[rgba(148,163,184,0.25)] bg-[rgba(13,25,42,0.96)] p-3.5 shadow-2xl backdrop-blur-md flex flex-col gap-2.5">
-              <div className="flex items-center justify-between">
-                <div>
-                  <div className="text-[15px] font-bold text-white">{selectedPoint.name}</div>
-                  <div className="text-[11px] text-[#94a3b8]">
-                    {selectedPoint.region} · {selectedPoint.country}
-                  </div>
-                </div>
-                <span
-                  className="rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold uppercase text-[#07111e]"
-                  style={{ backgroundColor: NIVEL_COLORS[selectedHourData.nivel] }}
-                >
-                  {selectedHourData.nivel}
-                </span>
+          <div className="flex flex-1 flex-col gap-1 min-w-0">
+            <div className="relative flex h-[18px] items-center">
+              <div className="relative h-[6px] w-full rounded-full bg-[rgba(148,163,184,0.22)]">
+                <div
+                  className="pointer-events-none absolute inset-y-0 left-0 rounded-full"
+                  style={{
+                    width: `${progressPct}%`,
+                    background: "linear-gradient(90deg, #38bdf8, #f59e0b)",
+                  }}
+                />
+                <div
+                  className="pointer-events-none absolute top-1/2 h-[14px] w-[14px] -translate-x-1/2 -translate-y-1/2 rounded-full border-[2.5px] border-[#38bdf8] bg-white shadow-[0_0_10px_rgba(56,189,248,0.65)]"
+                  style={{ left: `${progressPct}%` }}
+                />
               </div>
-              <div className="flex flex-col gap-1.5">
-                {plainReasons.map((r, i) => (
-                  <div
-                    key={i}
-                    className={`rounded-lg border-l-[3px] bg-[rgba(30,41,59,0.55)] px-2.5 py-1.5 text-[12px] text-[#e2e8f0] ${
-                      r.lvl === "verde"
-                        ? "border-l-[#22c55e]"
-                        : r.lvl === "amarillo"
-                        ? "border-l-[#f59e0b]"
-                        : "border-l-[#ef4444]"
+              <input
+                type="range"
+                min={0}
+                max={maxHourIndex}
+                value={selectedHour}
+                onChange={(e) => setSelectedHour(parseInt(e.target.value, 10))}
+                className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+              />
+            </div>
+
+            <div
+              className="grid items-center tabular-nums"
+              style={{ gridTemplateColumns: `repeat(${hourTicks.length}, minmax(0, 1fr))` }}
+            >
+              {hourTicks.map((hIdx) => {
+                const isActive = Math.abs(selectedHour - hIdx) <= 1
+                const hourLabel = String(hIdx % 24).padStart(2, "0")
+                return (
+                  <button
+                    key={hIdx}
+                    type="button"
+                    onClick={() => setSelectedHour(Math.min(hIdx, maxHourIndex))}
+                    className={`rounded py-0.5 text-center text-[9px] sm:text-[10.5px] transition ${
+                      hIdx === 24 ? "border-l border-[rgba(148,163,184,0.35)]" : ""
+                    } ${
+                      isActive
+                        ? "bg-[rgba(56,189,248,0.14)] font-extrabold text-[#38bdf8]"
+                        : "text-[#94a3b8] hover:bg-[rgba(148,163,184,0.12)] hover:text-[#f1f5f9]"
                     }`}
                   >
-                    {r.text}
-                  </div>
-                ))}
-              </div>
-              <div className="grid grid-cols-3 gap-1.5 text-[11px]">
-                <div className="rounded-lg bg-[rgba(15,23,42,0.65)] p-2">
-                  <div className="text-[#94a3b8]">{t.wind}</div>
-                  <div className="font-bold text-white">
-                    {selectedHourData.clasificacion.wind_speed_kmh ?? "—"} km/h
-                  </div>
-                </div>
-                <div className="rounded-lg bg-[rgba(15,23,42,0.65)] p-2">
-                  <div className="text-[#94a3b8]">{t.wave}</div>
-                  <div className="font-bold text-white">
-                    {isSelectedLake
-                      ? t.lakeBadge
-                      : `${selectedHourData.clasificacion.wave_height_m ?? "—"} m`}
-                  </div>
-                </div>
-                <div className="rounded-lg bg-[rgba(15,23,42,0.65)] p-2">
-                  <div className="text-[#94a3b8]">{t.temp}</div>
-                  <div className="font-bold text-white">
-                    {selectedHourData.clasificacion.sea_surface_temperature_c ?? "—"} °C
-                  </div>
-                </div>
-              </div>
+                    {hourLabel}
+                  </button>
+                )
+              })}
             </div>
-          )}
-        </div>
-      )}
 
-      {/* Floating Bottom 48h Windy-Style Timeline Bar (z-20) */}
-      <div className="pointer-events-auto fixed bottom-3 left-3 right-3 md:right-[396px] z-20 flex items-center gap-3 rounded-[14px] border border-[rgba(148,163,184,0.2)] bg-[rgba(10,20,34,0.94)] px-3.5 py-2.5 shadow-2xl backdrop-blur-md">
-        <button
-          type="button"
-          onClick={() => setIsPlaying((prev) => !prev)}
-          aria-label={isPlaying ? "Pause" : "Play"}
-          className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full border border-[#38bdf8] bg-[rgba(56,189,248,0.18)] text-[13px] font-bold text-[#e0f2fe] transition hover:bg-[rgba(56,189,248,0.32)]"
-        >
-          {isPlaying ? "⏸" : "▶"}
-        </button>
-
-        <div className="flex flex-1 flex-col gap-1">
-          <div className="relative flex h-[18px] items-center">
-            <div className="relative h-[6px] w-full rounded-full bg-[rgba(148,163,184,0.22)]">
-              <div
-                className="pointer-events-none absolute inset-y-0 left-0 rounded-full"
-                style={{
-                  width: `${progressPct}%`,
-                  background: "linear-gradient(90deg, #38bdf8, #f59e0b)",
-                }}
-              />
-              <div
-                className="pointer-events-none absolute top-1/2 h-[14px] w-[14px] -translate-x-1/2 -translate-y-1/2 rounded-full border-[2.5px] border-[#38bdf8] bg-white shadow-[0_0_10px_rgba(56,189,248,0.65)]"
-                style={{ left: `${progressPct}%` }}
-              />
+            <div className="grid grid-cols-2 text-[9.5px] sm:text-[10px] font-bold uppercase tracking-wider text-[#94a3b8]">
+              <span
+                className={`border-l border-[rgba(148,163,184,0.25)] pl-1 ${
+                  selectedHour < 24 ? "text-[#e0f2fe]" : ""
+                }`}
+              >
+                {t.today} {day0Label ? `· ${day0Label}` : ""}
+              </span>
+              <span
+                className={`border-l border-[rgba(148,163,184,0.25)] pl-1 ${
+                  selectedHour >= 24 ? "text-[#e0f2fe]" : ""
+                }`}
+              >
+                {t.tomorrow} {day1Label ? `· ${day1Label}` : ""}
+              </span>
             </div>
-            <input
-              type="range"
-              min={0}
-              max={maxHourIndex}
-              value={selectedHour}
-              onChange={(e) => setSelectedHour(parseInt(e.target.value, 10))}
-              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-            />
           </div>
 
-          <div
-            className="grid items-center tabular-nums"
-            style={{ gridTemplateColumns: `repeat(${hourTicks.length}, minmax(0, 1fr))` }}
-          >
-            {hourTicks.map((hIdx) => {
-              const isActive = Math.abs(selectedHour - hIdx) <= 1
-              const hourLabel = String(hIdx % 24).padStart(2, "0")
-              return (
-                <button
-                  key={hIdx}
-                  type="button"
-                  onClick={() => setSelectedHour(Math.min(hIdx, maxHourIndex))}
-                  className={`rounded py-0.5 text-center text-[10.5px] transition ${
-                    hIdx === 24 ? "border-l border-[rgba(148,163,184,0.35)]" : ""
-                  } ${
-                    isActive
-                      ? "bg-[rgba(56,189,248,0.14)] font-extrabold text-[#38bdf8]"
-                      : "text-[#94a3b8] hover:bg-[rgba(148,163,184,0.12)] hover:text-[#f1f5f9]"
-                  }`}
-                >
-                  {hourLabel}
-                </button>
-              )
-            })}
+          <div className="hidden sm:block min-w-[112px] shrink-0 rounded-lg border border-[rgba(56,189,248,0.35)] bg-[rgba(56,189,248,0.14)] px-2.5 py-1.5 text-right text-[12px] font-bold text-[#e0f2fe] tabular-nums">
+            {formatHourTag(currentTimestamp, selectedHour, t)}
           </div>
-
-          <div className="grid grid-cols-2 text-[10px] font-bold uppercase tracking-wider text-[#94a3b8]">
-            <span
-              className={`border-l border-[rgba(148,163,184,0.25)] pl-1 ${
-                selectedHour < 24 ? "text-[#e0f2fe]" : ""
-              }`}
-            >
-              {t.today} {day0Label ? `· ${day0Label}` : ""}
-            </span>
-            <span
-              className={`border-l border-[rgba(148,163,184,0.25)] pl-1 ${
-                selectedHour >= 24 ? "text-[#e0f2fe]" : ""
-              }`}
-            >
-              {t.tomorrow} {day1Label ? `· ${day1Label}` : ""}
-            </span>
-          </div>
-        </div>
-
-        <div className="hidden sm:block min-w-[112px] shrink-0 rounded-lg border border-[rgba(56,189,248,0.35)] bg-[rgba(56,189,248,0.14)] px-2.5 py-1.5 text-right text-[12px] font-bold text-[#e0f2fe] tabular-nums">
-          {formatHourTag(currentTimestamp, selectedHour, t)}
         </div>
       </div>
 
