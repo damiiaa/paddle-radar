@@ -9,7 +9,16 @@ declare global {
 }
 
 type SemaforoNivel = "verde" | "amarillo" | "rojo"
-type RegionKey = "all" | "es" | "baleares" | "canarias" | "it"
+type Lang = "es" | "it"
+type RegionKey =
+  | "es_all"
+  | "cantabrico"
+  | "mediterraneo"
+  | "andalucia"
+  | "canarias"
+  | "italia"
+  | "laghi"
+type GlossaryTopic = "terral" | "chop" | "olas"
 
 interface ClasificacionMetrics {
   wave_height_m: number | null
@@ -47,32 +56,170 @@ interface ConditionPoint {
 
 interface RegionConfig {
   key: RegionKey
-  label: string
   center: [number, number]
   zoom: number
+  country: "ES" | "IT"
   emergency: string
 }
 
 const REGIONS: RegionConfig[] = [
-  { key: "all", label: "Todos (ES + IT)", center: [3.2, 39.2], zoom: 4.5, emergency: "112 / 118" },
-  { key: "es", label: "España 🇪🇸", center: [-3.5, 40.0], zoom: 5.3, emergency: "112" },
-  { key: "baleares", label: "Baleares 🏝️", center: [2.9, 39.55], zoom: 7.8, emergency: "112" },
-  { key: "canarias", label: "Canarias 🌋", center: [-15.2, 28.45], zoom: 7.3, emergency: "112" },
-  { key: "it", label: "Italia 🇮🇹", center: [12.4, 41.1], zoom: 5.4, emergency: "118" },
+  { key: "es_all", center: [-3.5, 39.8], zoom: 5.2, country: "ES", emergency: "112" },
+  { key: "cantabrico", center: [-5.5, 43.2], zoom: 6.7, country: "ES", emergency: "112" },
+  { key: "mediterraneo", center: [1.6, 39.8], zoom: 6.4, country: "ES", emergency: "112" },
+  { key: "andalucia", center: [-4.6, 36.6], zoom: 7.0, country: "ES", emergency: "112" },
+  { key: "canarias", center: [-15.7, 28.4], zoom: 7.3, country: "ES", emergency: "112" },
+  { key: "italia", center: [12.5, 41.6], zoom: 5.3, country: "IT", emergency: "118" },
+  { key: "laghi", center: [10.3, 45.1], zoom: 6.8, country: "IT", emergency: "118" },
 ]
+
+const GLOSSARY: Record<Lang, Record<GlossaryTopic, { label: string; text: string }>> = {
+  es: {
+    terral: {
+      label: "Viento de tierra (Terral)",
+      text: "Sopla desde la playa hacia el mar abierto. En paddle surf es el mayor peligro porque te aleja rápido de la orilla y remar de vuelta cuesta el doble.",
+    },
+    chop: {
+      label: "Mar picado (Chop)",
+      text: "Olas muy seguidas y cortas levantadas por el viento local. Aunque no sean altas, hacen que la tabla rebote y sea más difícil mantener el equilibrio.",
+    },
+    olas: {
+      label: "Altura de ola",
+      text: "Por encima de 0.6 m ya exige equilibrio y experiencia. Por encima de 1.2 m es peligroso para SUP de paseo, especialmente en la rompiente.",
+    },
+  },
+  it: {
+    terral: {
+      label: "Vento da terra",
+      text: "Soffia dalla spiaggia verso il mare aperto. Nel SUP è il pericolo principale perché ti spinge al largo rendendo molto faticoso il rientro.",
+    },
+    chop: {
+      label: "Mare mosso (Chop)",
+      text: "Onde corte e frequenti create dal vento locale. Anche se non sono alte, rendono la tavola instabile.",
+    },
+    olas: {
+      label: "Altezza delle onde",
+      text: "Sopra 0.6 m richiede equilibrio ed esperienza. Sopra 1.2 m è sconsigliato per il SUP amatoriale.",
+    },
+  },
+}
+
+const I18N = {
+  es: {
+    regions: {
+      es_all: "España",
+      cantabrico: "Cantábrico",
+      mediterraneo: "Mediterráneo",
+      andalucia: "Andalucía",
+      canarias: "Canarias",
+      italia: "Italia",
+      laghi: "Grandes Lagos",
+    } as Record<RegionKey, string>,
+    ctaTitle: "¿Es seguro salir hoy con tu tabla de paddle surf?",
+    ctaDesc:
+      "Explora el semáforo en tiempo real de toda la costa y los grandes lagos para evitar viento terral, olas peligrosas o mar picado antes de entrar al agua.",
+    v: "Verde",
+    a: "Amarillo",
+    r: "Rojo",
+    st: {
+      verde: "VERDE — Buen día para remar",
+      amarillo: "AMARILLO — Ve con precaución",
+      rojo: "ROJO — Mejor no salir",
+    } as Record<SemaforoNivel, string>,
+    why: "¿Por qué este semáforo?",
+    hint: "Arrastra para explorar toda la costa · Rueda para hacer zoom · Clica una zona",
+    flags: {
+      terral: "ⓘ ¿Qué es el terral?",
+      chop: "ⓘ ¿Qué es el mar picado?",
+      olas: "ⓘ ¿Cómo afectan las olas?",
+    },
+    wind: "Viento",
+    wave: "Olas",
+    temp: "Agua / Aire",
+    emerg: "Emergencias",
+    today: "Hoy",
+    tomorrow: "Mañana",
+    lakeBadge: "Lago",
+    lakeNoSwell: "Lago (sin ola oceánica)",
+    loading: "Cargando previsión marina...",
+    zonesCount: "zonas",
+    ok: "✅ Agua tranquila y viento suave: condiciones ideales para disfrutar del paddle surf con seguridad.",
+    okLake: "✅ Lago tranquilo y viento suave: condiciones ideales para remar en el lago.",
+    voffR: "💨 Viento fuerte de tierra (terral): te empujaría mar adentro y costaría mucho volver a la orilla.",
+    voffA: "💨 Brisa de tierra (terral moderado): tiende a alejarte de la costa; quédate cerca de la orilla.",
+    windR: "🌬️ Viento muy fuerte: te costará avanzar, girar y mantener el rumbo sobre la tabla.",
+    windA: "🌬️ Viento moderado: notarás resistencia al remar, especialmente si vas contra el viento.",
+    waveR: "🌊 Olas grandes (> 1.2 m): difícil mantener el equilibrio y riesgo de caída en la rompiente.",
+    waveA: "🌊 Oleaje moderado (> 0.6 m): la tabla se moverá bastante; recomendado solo si ya tienes soltura.",
+    chopR: "⚡ Mar muy picado (chop): olas cortas y muy seguidas que desestabilizan mucho la tabla.",
+    chopA: "⚡ Agua movida (chop): olitas cortas que hacen el remo algo incómodo.",
+  },
+  it: {
+    regions: {
+      es_all: "Spagna",
+      cantabrico: "Cantabrico",
+      mediterraneo: "Mediterraneo",
+      andalucia: "Andalusia",
+      canarias: "Canarie",
+      italia: "Italia",
+      laghi: "Grandi Laghi",
+    } as Record<RegionKey, string>,
+    ctaTitle: "È sicuro uscire oggi con la tua tavola da SUP?",
+    ctaDesc:
+      "Controlla il semaforo in tempo reale su tutta la costa e i grandi laghi per evitare vento da terra, onde forti o mare mosso prima di entrare in acqua.",
+    v: "Verde",
+    a: "Giallo",
+    r: "Rosso",
+    st: {
+      verde: "VERDE — Ottimo per pagaiare",
+      amarillo: "GIALLO — Uscire con cautela",
+      rojo: "ROSSO — Meglio non uscire",
+    } as Record<SemaforoNivel, string>,
+    why: "Perché questo semaforo?",
+    hint: "Trascina per esplorare tutta la costa · Rotellina per zoom · Clicca una zona",
+    flags: {
+      terral: "ⓘ Cos'è il vento da terra?",
+      chop: "ⓘ Cos'è il mare mosso?",
+      olas: "ⓘ Come influiscono le onde?",
+    },
+    wind: "Vento",
+    wave: "Onde",
+    temp: "Acqua / Aria",
+    emerg: "Emergenze",
+    today: "Oggi",
+    tomorrow: "Domani",
+    lakeBadge: "Lago",
+    lakeNoSwell: "Lago (senza moto oceanico)",
+    loading: "Caricamento previsioni marine...",
+    zonesCount: "zone",
+    ok: "✅ Acqua calma e vento leggero: condizioni ideali per il paddle surf in sicurezza.",
+    okLake: "✅ Lago calmo e vento leggero: condizioni ideali per pagaiare sul lago.",
+    voffR: "💨 Vento forte da terra: ti spingerebbe al largo rendendo molto difficile il rientro.",
+    voffA: "💨 Brezza da terra moderata: tende ad allontanarti dalla riva; resta vicino alla costa.",
+    windR: "🌬️ Vento molto forte: faticoso avanzare e mantenere la direzione sulla tavola.",
+    windA: "🌬️ Vento moderato: sentirai resistenza pagaiando controvento.",
+    waveR: "🌊 Onde grandi (> 1.2 m): difficile restare in equilibrio, rischio caduta vicino a riva.",
+    waveA: "🌊 Onde moderate (> 0.6 m): tavola instabile; consigliato solo a chi ha già esperienza.",
+    chopR: "⚡ Mare molto formato (chop): onde corte e ripide che sbilanciano molto la tavola.",
+    chopA: "⚡ Acqua mossa (chop): piccole onde corte che rendono la pagaiata meno fluida.",
+  },
+}
 
 const MAP_STYLE = {
   version: 8,
   sources: {
-    osm: {
+    cartoDark: {
       type: "raster",
-      tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+      tiles: [
+        "https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
+        "https://b.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
+        "https://c.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png",
+      ],
       tileSize: 256,
-      attribution: "© OpenStreetMap",
+      attribution: "© OpenStreetMap © CARTO",
       crossOrigin: "anonymous",
     },
   },
-  layers: [{ id: "osm-tiles", type: "raster", source: "osm" }],
+  layers: [{ id: "carto-dark-tiles", type: "raster", source: "cartoDark" }],
 }
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "").trim()
@@ -83,12 +230,6 @@ const NIVEL_COLORS: Record<SemaforoNivel, string> = {
   rojo: "#ef4444",
 }
 
-const NIVEL_BADGE_CLASS: Record<SemaforoNivel, string> = {
-  verde: "bg-green-500/20 text-green-300 border-green-500/40",
-  amarillo: "bg-amber-500/20 text-amber-300 border-amber-500/40",
-  rojo: "bg-red-500/20 text-red-300 border-red-500/40",
-}
-
 function classifySemaforoClient(
   waveHeight: number,
   wavePeriod: number | null,
@@ -97,7 +238,7 @@ function classifySemaforoClient(
   coastNormalDeg: number | null,
   windGusts: number | null,
   sst: number | null
-): HourClassification {
+): ClassifiedHour {
   const order: SemaforoNivel[] = ["verde", "amarillo", "rojo"]
   const worst = (...levels: SemaforoNivel[]): SemaforoNivel =>
     levels.reduce((acc, cur) => (order.indexOf(cur) > order.indexOf(acc) ? cur : acc), "verde")
@@ -173,7 +314,8 @@ async function fetchServerlessData(): Promise<{ conditions: ConditionPoint[]; se
   pts.forEach((p: any, idx: number) => {
     allLats.push(p.lat)
     allLons.push(p.lon)
-    if (!p.is_lake) {
+    const isLake = Boolean(p.is_lake || String(p.id).startsWith("lago-"))
+    if (!isLake) {
       seaIndices.push(idx)
       seaLats.push(p.lat)
       seaLons.push(p.lon)
@@ -208,16 +350,17 @@ async function fetchServerlessData(): Promise<{ conditions: ConditionPoint[]; se
   })
 
   const conditions: ConditionPoint[] = pts.map((p: any, idx: number) => {
+    const isLake = Boolean(p.is_lake || String(p.id).startsWith("lago-"))
     const wHourly = windList[idx]?.hourly || {}
     const mHourly = marineByIdx.get(idx)?.hourly || {}
     const times: string[] = wHourly.time || []
     const maxHours = Math.min(48, times.length)
-    const classifiedHours: HourClassification[] = []
+    const classifiedHours: ClassifiedHour[] = []
 
     for (let h = 0; h < maxHours; h++) {
-      const wh = p.is_lake ? 0 : Number(mHourly.wave_height?.[h] ?? 0)
-      const wp = p.is_lake ? null : (mHourly.wave_period?.[h] ?? null)
-      const sst = p.is_lake
+      const wh = isLake ? 0 : Number(mHourly.wave_height?.[h] ?? 0)
+      const wp = isLake ? null : (mHourly.wave_period?.[h] ?? null)
+      const sst = isLake
         ? (wHourly.temperature_2m?.[h] ?? null)
         : (mHourly.sea_surface_temperature?.[h] ?? null)
       const ws = Number(wHourly.wind_speed_10m?.[h] ?? 0)
@@ -236,6 +379,7 @@ async function fetchServerlessData(): Promise<{ conditions: ConditionPoint[]; se
       country: p.country,
       latitude: p.lat,
       longitude: p.lon,
+      timezone: "Europe/Madrid",
       coast_normal_deg: p.coast_normal_deg ?? null,
       classified_hours: classifiedHours,
     }
@@ -245,39 +389,95 @@ async function fetchServerlessData(): Promise<{ conditions: ConditionPoint[]; se
 }
 
 function matchesRegion(pt: ConditionPoint, region: RegionKey): boolean {
-  if (region === "all") return true
-  if (region === "es") return pt.country === "ES"
-  if (region === "baleares") return pt.region === "Baleares"
-  if (region === "canarias") return pt.region === "Canarias"
-  if (region === "it") return pt.country === "IT"
+  if (region === "es_all") return pt.country === "ES"
+  if (region === "cantabrico") {
+    return (
+      pt.country === "ES" &&
+      (pt.region === "Asturias" || pt.region === "Cantabria" || pt.region === "País Vasco")
+    )
+  }
+  if (region === "mediterraneo") {
+    return (
+      pt.country === "ES" &&
+      (pt.region === "Cataluña" ||
+        pt.region === "Comunidad Valenciana" ||
+        pt.region === "Murcia" ||
+        pt.region === "Baleares")
+    )
+  }
+  if (region === "andalucia") return pt.country === "ES" && pt.region === "Andalucía"
+  if (region === "canarias") return pt.country === "ES" && pt.region === "Canarias"
+  if (region === "italia") return pt.country === "IT"
+  if (region === "laghi") return pt.country === "IT" && pt.id.startsWith("lago-")
   return true
 }
 
-function formatHourLabel(iso: string | undefined, idx: number): string {
-  if (!iso || !iso.includes("T")) return `T+${idx}h`
-  const [datePart, timePart] = iso.split("T")
-  const hhmm = timePart ? timePart.slice(0, 5) : ""
-  const mmdd = datePart ? datePart.slice(5) : ""
-  return `T+${idx}h · ${mmdd} ${hhmm}`
+function buildPlainReasons(
+  isLake: boolean,
+  vOff: number,
+  wind: number,
+  wave: number,
+  steep: number | null,
+  t: (typeof I18N)["es"]
+): { lvl: SemaforoNivel; text: string }[] {
+  const items: { lvl: SemaforoNivel; text: string }[] = []
+
+  if (vOff > 15) items.push({ lvl: "rojo", text: t.voffR })
+  else if (vOff > 5) items.push({ lvl: "amarillo", text: t.voffA })
+
+  if (wind > 28) items.push({ lvl: "rojo", text: t.windR })
+  else if (wind > 18) items.push({ lvl: "amarillo", text: t.windA })
+
+  if (wave > 1.2) items.push({ lvl: "rojo", text: t.waveR })
+  else if (wave > 0.6) items.push({ lvl: "amarillo", text: t.waveA })
+
+  if (steep !== null && steep > 0.08) items.push({ lvl: "rojo", text: t.chopR })
+  else if (steep !== null && steep > 0.04) items.push({ lvl: "amarillo", text: t.chopA })
+
+  if (items.length === 0) {
+    items.push({ lvl: "verde", text: isLake ? t.okLake : t.ok })
+  }
+  return items
 }
 
-function formatVal(val: number | null | undefined, suffix: string, fallback = "—"): string {
-  if (val === null || val === undefined || Number.isNaN(val)) return fallback
-  return `${val}${suffix}`
+function formatHourTag(iso: string | undefined, idx: number, t: (typeof I18N)["es"]): string {
+  const dayLbl = idx < 24 ? t.today : t.tomorrow
+  if (!iso || !iso.includes("T")) return `${dayLbl} · T+${idx}h`
+  const hhmm = iso.split("T")[1]?.slice(0, 5) ?? ""
+  return `${dayLbl} · ${hhmm}`
+}
+
+function formatShortDate(iso: string | undefined): string {
+  if (!iso || !iso.includes("T")) return ""
+  const parts = iso.split("T")[0]?.split("-")
+  if (!parts || parts.length < 3) return ""
+  return `${parts[2]}/${parts[1]}`
 }
 
 export default function MapPage() {
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<any>(null)
   const popupRef = useRef<any>(null)
+  const programmaticMoveRef = useRef(false)
+  const langRef = useRef<Lang>("es")
 
   const [data, setData] = useState<ConditionPoint[]>([])
   const [seaZonesGeo, setSeaZonesGeo] = useState<any | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [selectedHour, setSelectedHour] = useState(0)
-  const [activeRegion, setActiveRegion] = useState<RegionKey>("all")
-  const [selectedPointId, setSelectedPointId] = useState<string | null>(null)
+  const [activeRegion, setActiveRegion] = useState<RegionKey>("es_all")
+  const [selectedPointId, setSelectedPointId] = useState<string>("barcelona")
+  const [lang, setLang] = useState<Lang>("es")
+  const [openTopic, setOpenTopic] = useState<GlossaryTopic | null>(null)
+  const [isPlaying, setIsPlaying] = useState(false)
+  const [hudExpandedMobile, setHudExpandedMobile] = useState(false)
+
+  const t = I18N[lang]
+
+  useEffect(() => {
+    langRef.current = lang
+  }, [lang])
 
   useEffect(() => {
     setLoading(true)
@@ -302,9 +502,8 @@ export default function MapPage() {
     loader
       .then(({ conditions, seaJson }) => {
         setData(conditions)
-        if (conditions.length > 0) {
-          setSelectedPointId(conditions[0].id)
-        }
+        const initial = conditions.find((c) => c.id === "barcelona") ?? conditions[0]
+        if (initial) setSelectedPointId(initial.id)
         if (seaJson && Array.isArray(seaJson.features)) {
           setSeaZonesGeo(seaJson)
         }
@@ -325,17 +524,20 @@ export default function MapPage() {
     const res = { verde: 0, amarillo: 0, rojo: 0 }
     for (const pt of filteredPoints) {
       const hr = pt.classified_hours[selectedHour]
-      if (hr) {
-        res[hr.nivel] += 1
-      }
+      if (hr) res[hr.nivel] += 1
     }
     return res
   }, [filteredPoints, selectedHour])
 
   const selectedPoint = useMemo(() => {
-    if (filteredPoints.length === 0) return null
-    return filteredPoints.find((p) => p.id === selectedPointId) ?? filteredPoints[0] ?? null
-  }, [filteredPoints, selectedPointId])
+    if (data.length === 0) return null
+    return (
+      data.find((p) => p.id === selectedPointId) ??
+      filteredPoints[0] ??
+      data[0] ??
+      null
+    )
+  }, [data, filteredPoints, selectedPointId])
 
   const activeRegionConfig = useMemo(
     () => REGIONS.find((r) => r.key === activeRegion) ?? REGIONS[0]!,
@@ -348,8 +550,22 @@ export default function MapPage() {
   }, [data])
 
   const currentTimestamp = data[0]?.classified_hours[selectedHour]?.hora
+  const day0Label = formatShortDate(data[0]?.classified_hours[0]?.hora)
+  const day1Label = formatShortDate(data[0]?.classified_hours[24]?.hora)
 
-  function buildSeaZoneFeatures(points: ConditionPoint[], hourIdx: number, highlightId: string | null) {
+  useEffect(() => {
+    if (!isPlaying || maxHourIndex <= 0) return
+    const timer = window.setInterval(() => {
+      setSelectedHour((prev) => (prev + 1) % (maxHourIndex + 1))
+    }, 750)
+    return () => window.clearInterval(timer)
+  }, [isPlaying, maxHourIndex])
+
+  function buildSeaZoneFeatures(
+    points: ConditionPoint[],
+    hourIdx: number,
+    highlightId: string | null
+  ) {
     if (!seaZonesGeo?.features) return []
     const byId = new Map(points.map((p) => [p.id, p]))
     const features: any[] = []
@@ -367,19 +583,15 @@ export default function MapPage() {
           name: pt.name,
           region: pt.region,
           country: pt.country,
+          is_lake: pt.id.startsWith("lago-") ? 1 : 0,
           lat: pt.latitude,
           lon: pt.longitude,
           nivel,
           color: NIVEL_COLORS[nivel],
           is_selected: pt.id === highlightId ? 1 : 0,
-          rama_a: hourData?.rama_a ?? "verde",
-          rama_b: hourData?.rama_b ?? "verde",
-          rama_c: hourData?.rama_c ?? "verde",
-          razones: (hourData?.razones ?? []).join(", "),
-          wave_height: m?.wave_height_m ?? null,
-          wave_period: m?.wave_period_s ?? null,
-          wind_speed: m?.wind_speed_kmh ?? null,
-          v_off: m?.v_off_kmh ?? null,
+          wave_height: m?.wave_height_m ?? 0,
+          wind_speed: m?.wind_speed_kmh ?? 0,
+          v_off: m?.v_off_kmh ?? 0,
           peralte: m?.peralte_S ?? null,
           sst: m?.sea_surface_temperature_c ?? null,
         },
@@ -388,55 +600,41 @@ export default function MapPage() {
     return features
   }
 
-  function buildPlainReasons(props: any): string[] {
-    const reasons: string[] = []
-    const vOff = Number(props.v_off ?? 0)
-    const wind = Number(props.wind_speed ?? 0)
-    const wave = Number(props.wave_height ?? 0)
-    const steep = props.peralte != null ? Number(props.peralte) : 0
-
-    if (vOff > 15) reasons.push("💨 Viento fuerte de tierra (terral): te empujaría mar adentro y costaría mucho volver.")
-    else if (vOff > 5) reasons.push("💨 Brisa de tierra (terral moderado): tiende a alejarte de la orilla; no te separes mucho.")
-
-    if (wind > 28) reasons.push("🌬️ Viento muy fuerte: difícil avanzar y mantener el rumbo.")
-    else if (wind > 18) reasons.push("🌬️ Viento moderado: notarás resistencia al remar.")
-
-    if (wave > 1.2) reasons.push("🌊 Olas grandes (>1.2 m): difícil mantener el equilibrio.")
-    else if (wave > 0.6) reasons.push("🌊 Oleaje moderado (>0.6 m): la tabla se moverá bastante.")
-
-    if (steep > 0.08) reasons.push("⚡ Mar muy picado (chop): olas cortas y seguidas que desestabilizan mucho.")
-    else if (steep > 0.04) reasons.push("⚡ Agua movida (chop): olitas cortas algo incómodas.")
-
-    if (reasons.length === 0) {
-      reasons.push("✅ Mar en calma y viento suave: condiciones ideales para remar con seguridad.")
-    }
-    return reasons
-  }
-
   function openRichPopup(map: any, lngLat: [number, number], props: any) {
-    if (popupRef.current) {
-      popupRef.current.remove()
-    }
-    const nivel = String(props.nivel || "verde").toUpperCase()
-    const badgeColor = NIVEL_COLORS[(props.nivel as SemaforoNivel) || "verde"]
-    const plainReasons = buildPlainReasons(props)
-      .map((r) => `<div style="margin-bottom:4px;">${r}</div>`)
+    if (popupRef.current) popupRef.current.remove()
+    const currentT = I18N[langRef.current]
+    const nivel = (props.nivel as SemaforoNivel) || "verde"
+    const badgeColor = NIVEL_COLORS[nivel]
+    const isLake = Boolean(props.is_lake || String(props.id).startsWith("lago-"))
+    const reasons = buildPlainReasons(
+      isLake,
+      Number(props.v_off ?? 0),
+      Number(props.wind_speed ?? 0),
+      Number(props.wave_height ?? 0),
+      props.peralte != null ? Number(props.peralte) : null,
+      currentT
+    )
+      .map((r) => `<div style="margin-bottom:4px;">${r.text}</div>`)
       .join("")
+
+    const windKmh = Number(props.wind_speed ?? 0)
+    const windKt = Math.round(windKmh / 1.852)
+
     const html = `
-      <div style="font-family:system-ui,sans-serif;min-width:230px;max-width:280px;color:#0f172a;font-size:12px;line-height:1.45;">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+      <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;min-width:230px;max-width:280px;color:#f1f5f9;font-size:12px;line-height:1.45;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:7px;">
           <div>
-            <strong style="font-size:13px;">${props.name}</strong>
-            <div style="color:#64748b;font-size:11px;">${props.region} (${props.country})</div>
+            <strong style="font-size:13px;color:#fff;">${props.name}</strong>
+            <div style="color:#94a3b8;font-size:11px;">${props.region} (${props.country})</div>
           </div>
-          <span style="background:${badgeColor};color:#fff;padding:2px 8px;border-radius:999px;font-weight:700;font-size:11px;">${nivel}</span>
+          <span style="background:${badgeColor};color:#07111e;padding:2px 8px;border-radius:999px;font-weight:800;font-size:10.5px;text-transform:uppercase;">${nivel}</span>
         </div>
-        <div style="border-top:1px solid #e2e8f0;padding-top:6px;margin-bottom:6px;color:#1e293b;">
-          ${plainReasons}
+        <div style="border-top:1px solid rgba(148,163,184,0.2);padding-top:7px;margin-bottom:7px;color:#e2e8f0;">
+          ${reasons}
         </div>
-        <div style="display:flex;justify-content:space-between;border-top:1px solid #e2e8f0;padding-top:5px;font-size:11px;color:#475569;">
-          <span>💨 ${props.wind_speed ?? "—"} km/h${props.wind_speed != null ? ` (${Math.round(Number(props.wind_speed) / 1.852)} kt)` : ""}</span>
-          <span>🌊 ${props.wave_height ?? "—"} m</span>
+        <div style="display:flex;justify-content:space-between;border-top:1px solid rgba(148,163,184,0.2);padding-top:6px;font-size:11px;color:#94a3b8;">
+          <span>💨 ${windKmh} km/h · ${windKt} kt</span>
+          <span>🌊 ${isLake ? currentT.lakeBadge : `${props.wave_height ?? "—"} m`}</span>
           <span>🌡️ ${props.sst ?? "—"} °C</span>
         </div>
       </div>
@@ -463,7 +661,7 @@ export default function MapPage() {
     map.addControl(new window.maplibregl.NavigationControl(), "bottom-right")
 
     map.on("load", () => {
-      const features = buildSeaZoneFeatures(filteredPoints, selectedHour, selectedPointId)
+      const features = buildSeaZoneFeatures(data, selectedHour, selectedPointId)
       map.addSource("sea-zones-source", {
         type: "geojson",
         data: { type: "FeatureCollection", features },
@@ -477,8 +675,8 @@ export default function MapPage() {
           "fill-opacity": [
             "case",
             ["==", ["get", "is_selected"], 1],
-            0.68,
-            0.46,
+            0.82,
+            0.58,
           ],
         },
       })
@@ -490,16 +688,16 @@ export default function MapPage() {
           "line-color": [
             "case",
             ["==", ["get", "is_selected"], 1],
-            "#0f172a",
             "#ffffff",
+            ["get", "color"],
           ],
           "line-width": [
             "case",
             ["==", ["get", "is_selected"], 1],
             2.4,
-            0.8,
+            0.9,
           ],
-          "line-opacity": 0.75,
+          "line-opacity": 0.9,
         },
       })
 
@@ -518,6 +716,35 @@ export default function MapPage() {
         map.getCanvas().style.cursor = ""
       })
 
+      map.on("moveend", () => {
+        if (programmaticMoveRef.current) {
+          programmaticMoveRef.current = false
+          return
+        }
+        const c = map.getCenter()
+        const lon = c.lng
+        const lat = c.lat
+        let detected: RegionKey = "es_all"
+        if (lat < 32.0 && lon < -10.0) {
+          detected = "canarias"
+        } else if (lon >= 6.5) {
+          if (lat >= 44.5 && lon >= 7.8 && lon <= 12.8) detected = "laghi"
+          else detected = "italia"
+        } else if (lat >= 41.8 && lon <= -1.2) {
+          detected = "cantabrico"
+        } else if (lat <= 37.8 && lon <= -1.2) {
+          detected = "andalucia"
+        } else if (lon >= -1.2 && lon <= 5.5) {
+          detected = "mediterraneo"
+        } else {
+          detected = "es_all"
+        }
+
+        setActiveRegion((prev) => (prev !== detected ? detected : prev))
+        const targetLang: Lang = detected === "italia" || detected === "laghi" ? "it" : "es"
+        setLang((prev) => (prev !== targetLang ? targetLang : prev))
+      })
+
       mapRef.current = map
     })
   }, [data, seaZonesGeo])
@@ -527,18 +754,24 @@ export default function MapPage() {
     if (!map || !map.loaded() || !seaZonesGeo) return
     const source = map.getSource("sea-zones-source")
     if (source) {
-      const features = buildSeaZoneFeatures(filteredPoints, selectedHour, selectedPointId)
+      const features = buildSeaZoneFeatures(data, selectedHour, selectedPointId)
       source.setData({ type: "FeatureCollection", features })
     }
-  }, [filteredPoints, selectedHour, selectedPointId, seaZonesGeo])
+  }, [data, selectedHour, selectedPointId, seaZonesGeo])
 
   function handleRegionSelect(region: RegionConfig) {
     setActiveRegion(region.key)
-    const firstInRegion = data.find((pt) => matchesRegion(pt, region.key))
-    if (firstInRegion) {
-      setSelectedPointId(firstInRegion.id)
-    }
+    const nextLang: Lang = region.country === "IT" ? "it" : "es"
+    setLang(nextLang)
+
+    const targetPt =
+      region.key === "laghi"
+        ? data.find((pt) => pt.id === "lago-como")
+        : data.find((pt) => matchesRegion(pt, region.key))
+    if (targetPt) setSelectedPointId(targetPt.id)
+
     if (mapRef.current) {
+      programmaticMoveRef.current = true
       mapRef.current.flyTo({
         center: region.center,
         zoom: region.zoom,
@@ -548,18 +781,48 @@ export default function MapPage() {
   }
 
   const selectedHourData = selectedPoint?.classified_hours[selectedHour]
+  const isSelectedLake = Boolean(selectedPoint?.id.startsWith("lago-"))
+
+  const plainReasons = useMemo(() => {
+    if (!selectedHourData) return []
+    const m = selectedHourData.clasificacion
+    return buildPlainReasons(
+      isSelectedLake,
+      Number(m.v_off_kmh ?? 0),
+      Number(m.wind_speed_kmh ?? 0),
+      Number(m.wave_height_m ?? 0),
+      m.peralte_S ?? null,
+      t
+    )
+  }, [selectedHourData, isSelectedLake, t])
+
+  const progressPct = maxHourIndex > 0 ? (selectedHour / maxHourIndex) * 100 : 0
+  const hourTicks = useMemo(
+    () => Array.from({ length: Math.min(16, Math.ceil((maxHourIndex + 1) / 3)) }, (_, k) => k * 3),
+    [maxHourIndex]
+  )
 
   return (
-    <div className="relative w-screen h-screen overflow-hidden bg-slate-950 text-slate-100">
-      <div ref={mapContainerRef} id="map-container" className="w-full h-full" />
+    <div className="relative w-screen h-screen overflow-hidden bg-[#07111e] text-[#f1f5f9] select-none">
+      {/* Background Interactive MapLibre Canvas (explicitly z-0) */}
+      <div ref={mapContainerRef} id="map-container" className="fixed inset-0 z-0 h-full w-full" />
 
-      {/* Top HUD: Brand, Region Selector Pills, Live Counters, Emergency Badge */}
-      <div className="pointer-events-none absolute top-3 left-3 right-3 z-10 flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
-        <div className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-xl bg-slate-900/90 px-3 py-2.5 shadow-lg backdrop-blur border border-slate-700/70">
-          <div className="mr-2 flex items-center gap-2">
-            <span className="text-base font-bold tracking-tight text-white">🏄‍♂️ PaddleRadar</span>
-            <span className="rounded-md bg-sky-500/20 px-2 py-0.5 text-[11px] font-medium text-sky-300 border border-sky-500/30">
-              {filteredPoints.length} zonas
+      {/* Floating Top Header + Engaging CTA Banner (z-20) */}
+      <header className="pointer-events-none fixed top-3 left-3 right-3 z-20 flex flex-col gap-2">
+        <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[rgba(148,163,184,0.2)] bg-[rgba(10,20,34,0.92)] px-4 py-2.5 shadow-2xl backdrop-blur-md">
+          <div className="flex items-center gap-2.5">
+            <div
+              className="h-[13px] w-[13px] shrink-0 rounded-full shadow-[0_0_12px_rgba(56,189,248,0.45)]"
+              style={{
+                background:
+                  "conic-gradient(#22c55e 0 120deg, #f59e0b 120deg 240deg, #ef4444 240deg 360deg)",
+              }}
+            />
+            <h1 className="text-[17px] font-extrabold tracking-tight text-[#f1f5f9]">
+              🏄‍♂️ PaddleRadar
+            </h1>
+            <span className="hidden sm:inline-block rounded-full border border-[rgba(56,189,248,0.3)] bg-[rgba(56,189,248,0.14)] px-2 py-0.5 text-[11px] font-semibold text-[#bae6fd] tabular-nums">
+              {filteredPoints.length} {t.zonesCount}
             </span>
           </div>
 
@@ -571,159 +834,346 @@ export default function MapPage() {
                   key={region.key}
                   type="button"
                   onClick={() => handleRegionSelect(region)}
-                  className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                  className={`rounded-full border px-3 py-1 text-[12px] font-medium transition ${
                     isActive
-                      ? "bg-sky-500 text-white shadow"
-                      : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+                      ? "border-[#38bdf8] bg-[rgba(56,189,248,0.2)] text-[#e0f2fe]"
+                      : "border-[rgba(148,163,184,0.2)] bg-[rgba(30,41,59,0.85)] text-[#94a3b8] hover:border-[rgba(148,163,184,0.45)] hover:text-[#f1f5f9]"
                   }`}
                 >
-                  {region.label}
+                  {t.regions[region.key]}
                 </button>
               )
             })}
+            <button
+              type="button"
+              onClick={() => setLang((prev) => (prev === "es" ? "it" : "es"))}
+              className="ml-1 rounded-lg border border-[rgba(148,163,184,0.25)] bg-[rgba(30,41,59,0.95)] px-2.5 py-1 text-[12px] font-bold text-[#f1f5f9] transition hover:border-[#38bdf8]"
+            >
+              {lang === "es" ? "ES · 112" : "IT · 118"}
+            </button>
           </div>
         </div>
 
-        <div className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-xl bg-slate-900/90 px-3 py-2 shadow-lg backdrop-blur border border-slate-700/70 text-xs">
+        {/* Engaging CTA Banner (hidden on very small screens to keep map clear) */}
+        <div className="pointer-events-auto hidden md:flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[rgba(56,189,248,0.28)] bg-[linear-gradient(90deg,rgba(56,189,248,0.16),rgba(34,197,94,0.12))] bg-[rgba(10,20,34,0.88)] px-3.5 py-2 text-[12.5px] leading-snug shadow-lg backdrop-blur-md">
+          <strong className="text-[#e0f2fe]">{t.ctaTitle}</strong>
+          <span className="text-[#cbd5e1]">{t.ctaDesc}</span>
+        </div>
+      </header>
+
+      {/* Floating Legend & Live Semáforo Counters (z-20) */}
+      <div className="pointer-events-none fixed top-[118px] sm:top-[76px] md:top-[116px] left-3 z-20 flex flex-wrap items-center gap-2">
+        <div className="pointer-events-auto flex items-center gap-3 rounded-[10px] border border-[rgba(148,163,184,0.2)] bg-[rgba(13,25,42,0.94)] px-3 py-2 text-[12px] shadow-xl backdrop-blur-md tabular-nums">
           {error ? (
-            <span className="font-semibold text-red-400">Error API: {error}</span>
+            <span className="font-semibold text-[#fca5a5]">Error API: {error}</span>
           ) : loading ? (
-            <span className="text-slate-300">Cargando previsión marina...</span>
+            <span className="text-[#94a3b8]">{t.loading}</span>
           ) : (
             <>
-              <span className="inline-flex items-center gap-1 rounded-md bg-green-500/15 px-2 py-1 font-semibold text-green-300">
-                🟢 {counts.verde} Verde
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-2 py-1 font-semibold text-amber-300">
-                🟡 {counts.amarillo} Amarillo
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-md bg-red-500/15 px-2 py-1 font-semibold text-red-300">
-                🔴 {counts.rojo} Rojo
-              </span>
-              <span className="ml-1 rounded-md bg-rose-500/20 px-2 py-1 font-semibold text-rose-200 border border-rose-500/40">
-                🆘 {activeRegionConfig.emergency}
-              </span>
+              <div className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-[3px] bg-[#22c55e]" />
+                <span className="text-[#cbd5e1]">{t.v}</span>
+                <strong className="text-white">{counts.verde}</strong>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-[3px] bg-[#f59e0b]" />
+                <span className="text-[#cbd5e1]">{t.a}</span>
+                <strong className="text-white">{counts.amarillo}</strong>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-[3px] bg-[#ef4444]" />
+                <span className="text-[#cbd5e1]">{t.r}</span>
+                <strong className="text-white">{counts.rojo}</strong>
+              </div>
             </>
           )}
         </div>
       </div>
 
-      {/* Left Zone Inspector Panel */}
+      {/* Floating Right Zone Inspector HUD (z-20) */}
       {selectedPoint && selectedHourData && (
-        <div className="absolute left-3 top-28 md:top-20 z-10 w-72 max-w-[calc(100vw-24px)] rounded-xl bg-slate-900/90 p-3.5 shadow-xl backdrop-blur border border-slate-700/70 text-xs">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <div className="text-sm font-bold text-white">{selectedPoint.name}</div>
-              <div className="text-[11px] text-slate-400">
-                {selectedPoint.region} · {selectedPoint.country}
-                {selectedPoint.coast_normal_deg !== null ? ` · normal ${selectedPoint.coast_normal_deg}°` : ""}
+        <aside className="pointer-events-auto fixed right-3 top-[116px] bottom-[106px] z-20 hidden md:flex w-[370px] flex-col gap-3 overflow-y-auto hud-scroll rounded-[14px] border border-[rgba(148,163,184,0.2)] bg-[rgba(13,25,42,0.94)] p-4 shadow-2xl backdrop-blur-md">
+          <div>
+            <h2 className="text-[18px] font-bold text-[#f1f5f9]">{selectedPoint.name}</h2>
+            <p className="mt-0.5 text-[12px] text-[#94a3b8]">
+              {selectedPoint.region} · {selectedPoint.country}
+            </p>
+          </div>
+
+          <div
+            className={`flex items-center justify-between rounded-[10px] border px-3 py-2.5 text-[13px] font-bold ${
+              selectedHourData.nivel === "verde"
+                ? "border-[rgba(34,197,94,0.45)] bg-[rgba(34,197,94,0.16)] text-[#86efac]"
+                : selectedHourData.nivel === "amarillo"
+                ? "border-[rgba(245,158,11,0.45)] bg-[rgba(245,158,11,0.16)] text-[#fcd34d]"
+                : "border-[rgba(239,68,68,0.45)] bg-[rgba(239,68,68,0.16)] text-[#fca5a5]"
+            }`}
+          >
+            <span>{t.st[selectedHourData.nivel]}</span>
+            <span className="ml-2 shrink-0 text-[11px] font-semibold opacity-90 tabular-nums">
+              {formatHourTag(currentTimestamp, selectedHour, t)}
+            </span>
+          </div>
+
+          {/* Plain-language Reasons */}
+          <div className="flex flex-col gap-2 rounded-[11px] border border-[rgba(148,163,184,0.2)] bg-[rgba(15,23,42,0.78)] p-3">
+            <div className="text-[11.5px] font-bold uppercase tracking-wider text-[#e2e8f0]">
+              {t.why}
+            </div>
+            <div className="flex flex-col gap-1.5">
+              {plainReasons.map((r, i) => (
+                <div
+                  key={i}
+                  className={`rounded-lg border-l-[3px] bg-[rgba(30,41,59,0.55)] px-2.5 py-2 text-[12.5px] leading-snug text-[#e2e8f0] ${
+                    r.lvl === "verde"
+                      ? "border-l-[#22c55e]"
+                      : r.lvl === "amarillo"
+                      ? "border-l-[#f59e0b]"
+                      : "border-l-[#ef4444]"
+                  }`}
+                >
+                  {r.text}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Interactive Info Flags */}
+          <div>
+            <div className="flex flex-wrap gap-1.5">
+              {(["terral", "chop", "olas"] as GlossaryTopic[]).map((topic) => {
+                const isOpen = openTopic === topic
+                return (
+                  <button
+                    key={topic}
+                    type="button"
+                    onClick={() => setOpenTopic(isOpen ? null : topic)}
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                      isOpen
+                        ? "border-[#38bdf8] bg-[rgba(56,189,248,0.25)] text-[#e0f2fe]"
+                        : "border-[rgba(56,189,248,0.3)] bg-[rgba(56,189,248,0.12)] text-[#bae6fd] hover:bg-[rgba(56,189,248,0.25)]"
+                    }`}
+                  >
+                    {t.flags[topic]}
+                  </button>
+                )
+              })}
+            </div>
+            {openTopic && (
+              <div className="mt-2 rounded-[9px] border border-[rgba(56,189,248,0.35)] bg-[rgba(12,34,61,0.88)] p-2.5 text-[12px] leading-relaxed text-[#e0f2fe]">
+                <strong>{GLOSSARY[lang][openTopic].label}:</strong>{" "}
+                {GLOSSARY[lang][openTopic].text}
+              </div>
+            )}
+          </div>
+
+          {/* 3-Column Compact Metrics */}
+          <div className="grid grid-cols-3 gap-2">
+            <div className="rounded-[9px] border border-[rgba(148,163,184,0.2)] bg-[rgba(15,23,42,0.65)] p-2.5">
+              <div className="text-[10px] uppercase text-[#94a3b8]">{t.wind}</div>
+              <div className="mt-0.5 text-[12.5px] font-bold text-[#f1f5f9] tabular-nums">
+                {selectedHourData.clasificacion.wind_speed_kmh ?? "—"} km/h
+                <span className="block text-[11px] font-medium text-[#38bdf8]">
+                  {selectedHourData.clasificacion.wind_speed_kmh != null
+                    ? `${Math.round(selectedHourData.clasificacion.wind_speed_kmh / 1.852)} kt`
+                    : "—"}
+                </span>
               </div>
             </div>
+            <div className="rounded-[9px] border border-[rgba(148,163,184,0.2)] bg-[rgba(15,23,42,0.65)] p-2.5">
+              <div className="text-[10px] uppercase text-[#94a3b8]">{t.wave}</div>
+              <div className="mt-0.5 text-[13px] font-bold text-[#f1f5f9] tabular-nums">
+                {isSelectedLake
+                  ? t.lakeBadge
+                  : `${selectedHourData.clasificacion.wave_height_m ?? "—"} m`}
+              </div>
+            </div>
+            <div className="rounded-[9px] border border-[rgba(148,163,184,0.2)] bg-[rgba(15,23,42,0.65)] p-2.5">
+              <div className="text-[10px] uppercase text-[#94a3b8]">{t.temp}</div>
+              <div className="mt-0.5 text-[13px] font-bold text-[#f1f5f9] tabular-nums">
+                {selectedHourData.clasificacion.sea_surface_temperature_c ?? "—"} °C
+              </div>
+            </div>
+          </div>
+
+          {/* Emergency & Coordinates Strip */}
+          <div className="mt-auto flex items-center justify-between border-t border-[rgba(148,163,184,0.2)] pt-2.5 text-[12px] text-[#94a3b8] tabular-nums">
+            <span>
+              🆘 {t.emerg}:{" "}
+              <strong className="text-[#fca5a5]">
+                {selectedPoint.country === "IT" ? "118" : "112"}
+              </strong>
+            </span>
+            <span>
+              {selectedPoint.latitude.toFixed(2)}°, {selectedPoint.longitude.toFixed(2)}°
+            </span>
+          </div>
+        </aside>
+      )}
+
+      {/* Mobile Compact HUD Drawer Toggle (z-20, visible < md) */}
+      {selectedPoint && selectedHourData && (
+        <div className="pointer-events-auto fixed right-3 top-[118px] sm:top-[76px] z-20 md:hidden">
+          <button
+            type="button"
+            onClick={() => setHudExpandedMobile((prev) => !prev)}
+            className="flex items-center gap-2 rounded-[10px] border border-[rgba(148,163,184,0.25)] bg-[rgba(13,25,42,0.94)] px-3 py-2 text-[12px] font-bold text-[#f1f5f9] shadow-xl backdrop-blur-md"
+          >
             <span
-              className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold uppercase ${NIVEL_BADGE_CLASS[selectedHourData.nivel]}`}
-            >
-              {selectedHourData.nivel}
-            </span>
-          </div>
+              className="h-2.5 w-2.5 rounded-full"
+              style={{ backgroundColor: NIVEL_COLORS[selectedHourData.nivel] }}
+            />
+            <span className="max-w-[120px] truncate">{selectedPoint.name}</span>
+            <span className="text-[#38bdf8]">{hudExpandedMobile ? "✕" : "ⓘ"}</span>
+          </button>
 
-          <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-800 pt-2.5">
-            <div className="rounded-lg bg-slate-800/70 p-2">
-              <div className="text-[11px] text-slate-400">Oleaje (H)</div>
-              <div className="text-sm font-semibold text-white">
-                {formatVal(selectedHourData.clasificacion.wave_height_m, " m")}
+          {hudExpandedMobile && (
+            <div className="mt-2 w-[calc(100vw-24px)] max-w-[340px] max-h-[55vh] overflow-y-auto hud-scroll rounded-[14px] border border-[rgba(148,163,184,0.25)] bg-[rgba(13,25,42,0.96)] p-3.5 shadow-2xl backdrop-blur-md flex flex-col gap-2.5">
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="text-[15px] font-bold text-white">{selectedPoint.name}</div>
+                  <div className="text-[11px] text-[#94a3b8]">
+                    {selectedPoint.region} · {selectedPoint.country}
+                  </div>
+                </div>
+                <span
+                  className="rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold uppercase text-[#07111e]"
+                  style={{ backgroundColor: NIVEL_COLORS[selectedHourData.nivel] }}
+                >
+                  {selectedHourData.nivel}
+                </span>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                {plainReasons.map((r, i) => (
+                  <div
+                    key={i}
+                    className={`rounded-lg border-l-[3px] bg-[rgba(30,41,59,0.55)] px-2.5 py-1.5 text-[12px] text-[#e2e8f0] ${
+                      r.lvl === "verde"
+                        ? "border-l-[#22c55e]"
+                        : r.lvl === "amarillo"
+                        ? "border-l-[#f59e0b]"
+                        : "border-l-[#ef4444]"
+                    }`}
+                  >
+                    {r.text}
+                  </div>
+                ))}
+              </div>
+              <div className="grid grid-cols-3 gap-1.5 text-[11px]">
+                <div className="rounded-lg bg-[rgba(15,23,42,0.65)] p-2">
+                  <div className="text-[#94a3b8]">{t.wind}</div>
+                  <div className="font-bold text-white">
+                    {selectedHourData.clasificacion.wind_speed_kmh ?? "—"} km/h
+                  </div>
+                </div>
+                <div className="rounded-lg bg-[rgba(15,23,42,0.65)] p-2">
+                  <div className="text-[#94a3b8]">{t.wave}</div>
+                  <div className="font-bold text-white">
+                    {isSelectedLake
+                      ? t.lakeBadge
+                      : `${selectedHourData.clasificacion.wave_height_m ?? "—"} m`}
+                  </div>
+                </div>
+                <div className="rounded-lg bg-[rgba(15,23,42,0.65)] p-2">
+                  <div className="text-[#94a3b8]">{t.temp}</div>
+                  <div className="font-bold text-white">
+                    {selectedHourData.clasificacion.sea_surface_temperature_c ?? "—"} °C
+                  </div>
+                </div>
               </div>
             </div>
-            <div className="rounded-lg bg-slate-800/70 p-2">
-              <div className="text-[11px] text-slate-400">Período (T)</div>
-              <div className="text-sm font-semibold text-white">
-                {formatVal(selectedHourData.clasificacion.wave_period_s, " s")}
-              </div>
-            </div>
-            <div className="rounded-lg bg-slate-800/70 p-2">
-              <div className="text-[11px] text-slate-400">Viento (|v|)</div>
-              <div className="text-sm font-semibold text-white">
-                {formatVal(selectedHourData.clasificacion.wind_speed_kmh, " km/h")}
-                {selectedHourData.clasificacion.wind_speed_kmh != null
-                  ? ` (${Math.round(selectedHourData.clasificacion.wind_speed_kmh / 1.852)} kt)`
-                  : ""}
-              </div>
-            </div>
-            <div className="rounded-lg bg-slate-800/70 p-2">
-              <div className="text-[11px] text-slate-400">Deriva offshore (v_off)</div>
-              <div className="text-sm font-semibold text-white">
-                {formatVal(selectedHourData.clasificacion.v_off_kmh, " km/h")}
-              </div>
-            </div>
-            <div className="rounded-lg bg-slate-800/70 p-2">
-              <div className="text-[11px] text-slate-400">Peralte (S)</div>
-              <div className="text-sm font-semibold text-white">
-                {formatVal(selectedHourData.clasificacion.peralte_S, "")}
-              </div>
-            </div>
-            <div className="rounded-lg bg-slate-800/70 p-2">
-              <div className="text-[11px] text-slate-400">Temp. Mar</div>
-              <div className="text-sm font-semibold text-white">
-                {formatVal(selectedHourData.clasificacion.sea_surface_temperature_c, " °C")}
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-2.5 flex items-center justify-between gap-1 border-t border-slate-800 pt-2 text-[11px]">
-            <span className={`rounded px-1.5 py-0.5 ${NIVEL_BADGE_CLASS[selectedHourData.rama_a]}`}>
-              A: {selectedHourData.rama_a}
-            </span>
-            <span className={`rounded px-1.5 py-0.5 ${NIVEL_BADGE_CLASS[selectedHourData.rama_b]}`}>
-              B: {selectedHourData.rama_b}
-            </span>
-            <span className={`rounded px-1.5 py-0.5 ${NIVEL_BADGE_CLASS[selectedHourData.rama_c]}`}>
-              C: {selectedHourData.rama_c}
-            </span>
-          </div>
+          )}
         </div>
       )}
 
-      {/* Bottom 48h Windy-style Time Scrubber */}
-      <div className="absolute bottom-4 left-1/2 z-10 flex w-[94vw] max-w-2xl -translate-x-1/2 flex-col gap-1.5 rounded-xl bg-slate-900/92 px-4 py-3 shadow-xl backdrop-blur border border-slate-700/70">
-        <div className="flex items-center justify-between text-xs">
-          <span className="font-semibold text-slate-200">
-            {selectedHour < 24 ? "Hoy" : "Mañana"} · Previsión 48h
-          </span>
-          <span className="rounded-md bg-sky-500/20 px-2 py-0.5 font-mono font-bold text-sky-300 border border-sky-500/30">
-            {formatHourLabel(currentTimestamp, selectedHour)}
-          </span>
+      {/* Floating Bottom 48h Windy-Style Timeline Bar (z-20) */}
+      <div className="pointer-events-auto fixed bottom-3 left-3 right-3 md:right-[396px] z-20 flex items-center gap-3 rounded-[14px] border border-[rgba(148,163,184,0.2)] bg-[rgba(10,20,34,0.94)] px-3.5 py-2.5 shadow-2xl backdrop-blur-md">
+        <button
+          type="button"
+          onClick={() => setIsPlaying((prev) => !prev)}
+          aria-label={isPlaying ? "Pause" : "Play"}
+          className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full border border-[#38bdf8] bg-[rgba(56,189,248,0.18)] text-[13px] font-bold text-[#e0f2fe] transition hover:bg-[rgba(56,189,248,0.32)]"
+        >
+          {isPlaying ? "⏸" : "▶"}
+        </button>
+
+        <div className="flex flex-1 flex-col gap-1">
+          <div className="relative flex h-[18px] items-center">
+            <div className="relative h-[6px] w-full rounded-full bg-[rgba(148,163,184,0.22)]">
+              <div
+                className="pointer-events-none absolute inset-y-0 left-0 rounded-full"
+                style={{
+                  width: `${progressPct}%`,
+                  background: "linear-gradient(90deg, #38bdf8, #f59e0b)",
+                }}
+              />
+              <div
+                className="pointer-events-none absolute top-1/2 h-[14px] w-[14px] -translate-x-1/2 -translate-y-1/2 rounded-full border-[2.5px] border-[#38bdf8] bg-white shadow-[0_0_10px_rgba(56,189,248,0.65)]"
+                style={{ left: `${progressPct}%` }}
+              />
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={maxHourIndex}
+              value={selectedHour}
+              onChange={(e) => setSelectedHour(parseInt(e.target.value, 10))}
+              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+            />
+          </div>
+
+          <div
+            className="grid items-center tabular-nums"
+            style={{ gridTemplateColumns: `repeat(${hourTicks.length}, minmax(0, 1fr))` }}
+          >
+            {hourTicks.map((hIdx) => {
+              const isActive = Math.abs(selectedHour - hIdx) <= 1
+              const hourLabel = String(hIdx % 24).padStart(2, "0")
+              return (
+                <button
+                  key={hIdx}
+                  type="button"
+                  onClick={() => setSelectedHour(Math.min(hIdx, maxHourIndex))}
+                  className={`rounded py-0.5 text-center text-[10.5px] transition ${
+                    hIdx === 24 ? "border-l border-[rgba(148,163,184,0.35)]" : ""
+                  } ${
+                    isActive
+                      ? "bg-[rgba(56,189,248,0.14)] font-extrabold text-[#38bdf8]"
+                      : "text-[#94a3b8] hover:bg-[rgba(148,163,184,0.12)] hover:text-[#f1f5f9]"
+                  }`}
+                >
+                  {hourLabel}
+                </button>
+              )
+            })}
+          </div>
+
+          <div className="grid grid-cols-2 text-[10px] font-bold uppercase tracking-wider text-[#94a3b8]">
+            <span
+              className={`border-l border-[rgba(148,163,184,0.25)] pl-1 ${
+                selectedHour < 24 ? "text-[#e0f2fe]" : ""
+              }`}
+            >
+              {t.today} {day0Label ? `· ${day0Label}` : ""}
+            </span>
+            <span
+              className={`border-l border-[rgba(148,163,184,0.25)] pl-1 ${
+                selectedHour >= 24 ? "text-[#e0f2fe]" : ""
+              }`}
+            >
+              {t.tomorrow} {day1Label ? `· ${day1Label}` : ""}
+            </span>
+          </div>
         </div>
-        <input
-          type="range"
-          min={0}
-          max={maxHourIndex}
-          value={selectedHour}
-          onChange={(e) => setSelectedHour(parseInt(e.target.value, 10))}
-          className="w-full accent-sky-400 cursor-pointer"
-        />
-        <div className="grid gap-0.5 text-[10px] font-mono text-slate-400" style={{ gridTemplateColumns: "repeat(16, minmax(0, 1fr))" }}>
-          {Array.from({ length: Math.min(16, Math.ceil((maxHourIndex + 1) / 3)) }, (_, k) => k * 3).map((hIdx) => {
-            const isActive = Math.abs(selectedHour - hIdx) <= 1
-            const hourLabel = String(hIdx % 24).padStart(2, "0")
-            return (
-              <button
-                key={hIdx}
-                type="button"
-                onClick={() => setSelectedHour(Math.min(hIdx, maxHourIndex))}
-                className={`rounded py-0.5 text-center transition ${
-                  hIdx === 24 ? "border-l border-slate-600/80" : ""
-                } ${isActive ? "bg-sky-500/20 font-bold text-sky-300" : "hover:text-slate-200"}`}
-              >
-                {hourLabel}
-              </button>
-            )
-          })}
+
+        <div className="hidden sm:block min-w-[112px] shrink-0 rounded-lg border border-[rgba(56,189,248,0.35)] bg-[rgba(56,189,248,0.14)] px-2.5 py-1.5 text-right text-[12px] font-bold text-[#e0f2fe] tabular-nums">
+          {formatHourTag(currentTimestamp, selectedHour, t)}
         </div>
-        <div className="grid grid-cols-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-          <span className={selectedHour < 24 ? "text-sky-300" : ""}>Hoy</span>
-          <span className={`border-l border-slate-700 pl-1.5 ${selectedHour >= 24 ? "text-sky-300" : ""}`}>
-            Mañana
-          </span>
-        </div>
+      </div>
+
+      {/* Map Hint Pill (z-20, subtle bottom-left above timeline on large screens) */}
+      <div className="pointer-events-none fixed bottom-[106px] left-3 z-20 hidden lg:block rounded-lg border border-[rgba(148,163,184,0.2)] bg-[rgba(7,17,30,0.8)] px-2.5 py-1 text-[11px] text-[#94a3b8] backdrop-blur-sm">
+        {t.hint}
       </div>
     </div>
   )

@@ -17,7 +17,7 @@ export default function RootLayout({
         <Script src="https://unpkg.com/maplibre-gl@3.2.0/dist/maplibre-gl.js" strategy="beforeInteractive" />
         <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@3.2.0/dist/maplibre-gl.css" />
       </head>
-      <body>{children}</body>
+      <body className="bg-[#07111e] text-[#f1f5f9] antialiased overflow-hidden">{children}</body>
     </html>
   )
 }
