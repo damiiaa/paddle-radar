@@ -5,7 +5,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "rm -rf .next && npx tailwindcss -c tailwind.config.cjs -i app/tailwind.src.css -o app/globals.css && next build",
     "start": "next start",
     "lint": "next lint"
   },
